@@ -12,7 +12,8 @@ const KEY_TO_ACTION = Object.freeze({
 });
 
 /**
- * Handles keyboard + multi-touch pointer inputs, 100ms jump buffering, and 80ms coyote time.
+ * 키보드 + 모바일 멀티터치 포인터 입력, 100ms 점프 버퍼링, 80ms 코요테 타임,
+ * 그리고 공중 묘기(에어 트릭)용 2단 점프 트리거를 관리합니다.
  */
 export class InputManager {
   /**
@@ -23,11 +24,9 @@ export class InputManager {
     this._pointerCounts = { left: new Set(), right: new Set(), jump: new Set() };
     this._virtualState = { left: false, right: false, jump: false };
 
-    this._prevJumpHeld = false;
-    this._prevConfirmHeld = false;
-
     this._jumpBufferTimer = 0;
     this._coyoteTimer = 0;
+    this._airTrickQueued = false;
     this._confirmQueued = false;
 
     this._touchButtons = {
@@ -66,7 +65,12 @@ export class InputManager {
         this.queueJumpBuffer();
       }
       if ((action === 'confirm' || event.code === 'Space') && !wasConfirmHeld) {
-        this._confirmQueued = true;
+        const isButtonEnter =
+          event.code === 'Enter' &&
+          (event.target instanceof HTMLButtonElement || event.target instanceof HTMLAnchorElement);
+        if (!isButtonEnter) {
+          this._confirmQueued = true;
+        }
       }
     };
 
@@ -94,7 +98,7 @@ export class InputManager {
           try {
             button.setPointerCapture(event.pointerId);
           } catch {
-            // Ignore capture errors on synthetic events
+            // 합성 포인터 이벤트 캡처 오류 무시
           }
         }
         const wasJumpHeld = this.isJumpHeld();
@@ -146,13 +150,14 @@ export class InputManager {
   }
 
   /**
-   * Advance jump buffer and coyote timers on each fixed tick.
+   * 고정 틱마다 점프 버퍼와 코요테 타이머를 갱신합니다.
    * @param {number} dt
    * @param {boolean} isGrounded
    */
   update(dt, isGrounded) {
     if (isGrounded) {
       this._coyoteTimer = INPUT.COYOTE_TIME_SEC;
+      this._airTrickQueued = false;
     } else if (this._coyoteTimer > 0) {
       this._coyoteTimer = Math.max(0, this._coyoteTimer - dt);
     }
@@ -160,17 +165,16 @@ export class InputManager {
     if (this._jumpBufferTimer > 0) {
       this._jumpBufferTimer = Math.max(0, this._jumpBufferTimer - dt);
     }
-
-    this._prevJumpHeld = this.isJumpHeld();
-    this._prevConfirmHeld = this._isConfirmHeld();
   }
 
   queueJumpBuffer() {
     this._jumpBufferTimer = INPUT.JUMP_BUFFER_SEC;
+    if (this._coyoteTimer <= 0) {
+      this._airTrickQueued = true;
+    }
   }
 
   /**
-   * Programmatic input helper (useful for accessibility/automated verification).
    * @param {'left' | 'right' | 'jump'} action
    * @param {boolean} pressed
    */
@@ -207,9 +211,6 @@ export class InputManager {
     );
   }
 
-  /**
-   * Returns -1 (left), 0 (neutral/both), or +1 (right).
-   */
   getHorizontalAxis() {
     const left = this.isLeftHeld() ? 1 : 0;
     const right = this.isRightHeld() ? 1 : 0;
@@ -217,7 +218,7 @@ export class InputManager {
   }
 
   /**
-   * Consumes a buffered jump if grounded or within the 80ms coyote window.
+   * 착지 또는 코요테 타임(80ms) 내 버퍼링된 점프를 소비합니다.
    * @param {boolean} isGrounded
    * @returns {boolean}
    */
@@ -226,15 +227,23 @@ export class InputManager {
     if (this._jumpBufferTimer > 0 && canJump) {
       this._jumpBufferTimer = 0;
       this._coyoteTimer = 0;
+      this._airTrickQueued = false;
       return true;
     }
     return false;
   }
 
   /**
-   * Consumes a fresh Enter/Space confirm press for menu overlays.
+   * 공중에서 새로 누른 점프 입력을 공중 묘기(에어 트릭)로 소비합니다.
    * @returns {boolean}
    */
+  consumeAirTrick() {
+    if (!this._airTrickQueued) return false;
+    this._airTrickQueued = false;
+    this._jumpBufferTimer = 0;
+    return true;
+  }
+
   consumeConfirm() {
     if (!this._confirmQueued) return false;
     this._confirmQueued = false;
@@ -244,6 +253,7 @@ export class InputManager {
   clearJumpState() {
     this._jumpBufferTimer = 0;
     this._coyoteTimer = 0;
+    this._airTrickQueued = false;
   }
 
   resetAll() {
@@ -257,6 +267,7 @@ export class InputManager {
     this._virtualState.jump = false;
     this._jumpBufferTimer = 0;
     this._coyoteTimer = 0;
+    this._airTrickQueued = false;
     this._confirmQueued = false;
   }
 
@@ -264,6 +275,7 @@ export class InputManager {
     return {
       jumpBufferMs: Math.round(this._jumpBufferTimer * 1000),
       coyoteMs: Math.round(this._coyoteTimer * 1000),
+      airTrickQueued: this._airTrickQueued,
     };
   }
 

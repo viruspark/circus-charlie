@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="description" content="서커스 — 밝고 화사한 파스텔 리마스터 1막 사자 불고리 묘기">
+  <meta name="description" content="서커스 — 화사한 2D 일러스트와 쇼타임 피버가 살아있는 모바일 서커스 아케이드">
   <title>서커스</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23FFF6E3'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%23F48484' stroke-width='7'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%23FFE084' stroke-width='3'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./style.css">
@@ -11,36 +11,72 @@
 <body class="game-body">
   <main class="app-shell">
     <section class="circus-frame" aria-label="서커스 게임 화면">
-      <!-- 상단 파스텔 HUD -->
+      <!-- 상용 모바일 러너 스타일 상단 글로시 캡슐 HUD -->
       <header class="hud" aria-label="게임 상태">
         <div class="hud-top-row">
           <div class="hud-brand">
             <span class="hud-brand-mark" aria-hidden="true">🎪</span>
             <span class="hud-brand-title">서커스</span>
+            <span class="hud-stage-pill">1막 · 사자 불고리 묘기</span>
           </div>
-          <a class="hud-asset-link" href="./assets-preview.html">에셋 보기</a>
+          <div class="hud-utility-group">
+            <button
+              id="btn-sound-toggle"
+              class="hud-pill-btn"
+              type="button"
+              aria-pressed="true"
+              aria-label="소리 켜기 또는 끄기"
+            >
+              <span id="sound-icon" aria-hidden="true">🔊</span>
+              <span id="sound-label">소리 켜짐</span>
+            </button>
+            <a class="hud-pill-btn hud-asset-link" href="./assets-preview.html">에셋 보기</a>
+          </div>
         </div>
 
-        <div class="hud-metrics">
-          <div class="hud-item">
+        <div class="hud-capsules">
+          <div class="hud-capsule">
             <span class="hud-label">점수</span>
             <span id="hud-score" class="hud-value">000000</span>
           </div>
-          <div class="hud-item">
+          <div class="hud-capsule">
             <span class="hud-label">최고점수</span>
             <span id="hud-highscore" class="hud-value hud-value-gold">000000</span>
           </div>
-          <div class="hud-item hud-item-stage">
-            <span class="hud-label">스테이지</span>
-            <span id="hud-distance" class="hud-value hud-value-mint">1막 · 0m / 100m</span>
+          <div id="hud-combo-capsule" class="hud-capsule hud-capsule-combo">
+            <span class="hud-label">연속 별</span>
+            <span id="hud-combo" class="hud-value hud-value-combo">0연속</span>
           </div>
-          <div class="hud-item">
+          <div class="hud-capsule">
             <span class="hud-label">보너스</span>
             <span id="hud-bonus" class="hud-value hud-value-sky">5000</span>
           </div>
-          <div class="hud-item">
+          <div class="hud-capsule">
             <span class="hud-label">목숨</span>
             <span id="hud-lives" class="hud-value hud-value-lives" aria-label="남은 목숨">♥ ♥ ♥</span>
+          </div>
+        </div>
+
+        <!-- 거리 진행도 바(0m~100m) + 쇼타임 피버 게이지 -->
+        <div class="hud-gauges">
+          <div class="gauge-box">
+            <div class="gauge-head">
+              <span class="gauge-title">거리 진행도</span>
+              <strong id="hud-distance" class="gauge-value">0m / 100m</strong>
+            </div>
+            <div class="gauge-track" aria-hidden="true">
+              <div id="bar-distance" class="gauge-fill gauge-fill-distance" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div id="showtime-gauge-box" class="gauge-box gauge-box-showtime">
+            <div class="gauge-head">
+              <span id="hud-showtime-title" class="gauge-title">쇼타임 게이지</span>
+              <strong id="hud-showtime-value" class="gauge-value">0%</strong>
+            </div>
+            <div class="gauge-track" aria-hidden="true">
+              <div id="bar-showtime" class="gauge-fill gauge-fill-showtime" style="width: 0%"></div>
+            </div>
           </div>
         </div>
       </header>
@@ -81,7 +117,7 @@
 
         <div class="controls-legend" aria-hidden="true">
           <span>이동: ← → 방향키</span>
-          <span>점프: 스페이스 · ↑</span>
+          <span>점프 · 공중 묘기: 스페이스 / ↑ (2회)</span>
         </div>
 
         <div class="touch-actions">
@@ -90,22 +126,30 @@
             class="touch-btn touch-jump-btn"
             type="button"
             data-action="jump"
-            aria-label="점프"
+            aria-label="점프 및 공중 묘기"
           >
-            점프
+            점프 · 묘기
           </button>
         </div>
       </nav>
     </section>
   </main>
 
-  <!-- 뷰포트 최상위 레이어 모달 (모바일 세로/가로에서도 절대 잘리지 않음) -->
+  <!-- 뷰포트 최상위 레이어 모달 (모바일 세로/가로 절대 잘림 방지) -->
   <dialog id="scene-modal" class="scene-modal" aria-labelledby="modal-title">
     <div class="modal-awning" aria-hidden="true"></div>
     <div class="modal-body">
-      <p id="modal-kicker" class="modal-kicker">파스텔 동화 리마스터</p>
+      <p id="modal-kicker" class="modal-kicker">실사급 파스텔 일러스트 에디션</p>
       <h1 id="modal-title" class="modal-title">서커스</h1>
       <p id="modal-subtitle" class="modal-subtitle">1막 · 사자 불고리 묘기</p>
+
+      <!-- 에셋 프리로드 프로그레스 영역 -->
+      <div id="modal-loading" class="modal-loading">
+        <p id="loading-status" class="loading-status">무대 준비 중... 0%</p>
+        <div class="loading-track" aria-hidden="true">
+          <div id="loading-bar" class="loading-fill" style="width: 0%"></div>
+        </div>
+      </div>
 
       <div id="modal-stats" class="modal-stats" hidden>
         <div class="stat-row">
@@ -130,7 +174,7 @@
         </div>
       </div>
 
-      <div class="modal-actions">
+      <div id="modal-actions" class="modal-actions" hidden>
         <button id="modal-primary-btn" class="primary-btn" type="button" autofocus>
           공연 시작
         </button>
@@ -140,7 +184,7 @@
       </div>
 
       <div class="modal-footer-links">
-        <p id="modal-hint" class="modal-hint">이동: ← → 방향키 · 점프: 스페이스 / ↑</p>
+        <p id="modal-hint" class="modal-hint">공중에서 점프를 한 번 더 누르면 공중 묘기가 발동해요!</p>
         <a id="modal-asset-link" class="inline-asset-link" href="./assets-preview.html">에셋 보기</a>
       </div>
     </div>
