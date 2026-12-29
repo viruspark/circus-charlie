@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="Circus Charlie: Grand Encore — Phase 1 Core MVP">
+  <title>Circus Charlie: Grand Encore</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23101734'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%23ff7b1c' stroke-width='7'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%23fff3a1' stroke-width='2.5'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="app-shell">
+    <section class="arcade-cabinet" aria-label="Circus Charlie Game Viewport">
+      <!-- Top HUD Bar -->
+      <header class="hud" aria-label="Game Status">
+        <div class="hud-group hud-score-group">
+          <div class="hud-item">
+            <span class="hud-label">SCORE</span>
+            <span id="hud-score" class="hud-value">000000</span>
+          </div>
+          <div class="hud-item">
+            <span class="hud-label">HI-SCORE</span>
+            <span id="hud-highscore" class="hud-value hud-accent">000000</span>
+          </div>
+        </div>
+
+        <div class="hud-group hud-center-group">
+          <div class="hud-item">
+            <span class="hud-label">STAGE 01</span>
+            <span id="hud-distance" class="hud-value">000M / 100M</span>
+          </div>
+          <div class="hud-item">
+            <span class="hud-label">BONUS</span>
+            <span id="hud-bonus" class="hud-value hud-bonus">5000</span>
+          </div>
+        </div>
+
+        <div class="hud-group hud-right-group">
+          <div class="hud-item">
+            <span class="hud-label">LIVES</span>
+            <span id="hud-lives" class="hud-value hud-lives" aria-label="Remaining lives">♥ ♥ ♥</span>
+          </div>
+          <div class="hud-item hud-fps-item">
+            <span class="hud-label">FPS</span>
+            <span id="hud-fps" class="hud-value hud-muted">60</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- 16:9 Game Stage Container -->
+      <div class="stage-frame">
+        <canvas
+          id="game-canvas"
+          width="960"
+          height="540"
+          role="img"
+          aria-label="Circus Charlie Stage 1 Lion Jump game screen"
+        ></canvas>
+
+        <!-- Scene Overlay (Title / Clear / Game Over) -->
+        <div id="scene-overlay" class="scene-overlay" role="dialog" aria-modal="false" aria-labelledby="overlay-title">
+          <div class="overlay-card">
+            <p id="overlay-kicker" class="overlay-kicker">GRAND ENCORE · PHASE 1 MVP</p>
+            <h1 id="overlay-title" class="overlay-title">CIRCUS CHARLIE</h1>
+            <p id="overlay-subtitle" class="overlay-subtitle">STAGE 1 · FLAMING HOOP LION JUMP</p>
+
+            <div id="overlay-stats" class="overlay-stats" hidden>
+              <div class="stat-row">
+                <span>STAGE SCORE</span>
+                <strong id="stat-stage-score">0</strong>
+              </div>
+              <div class="stat-row">
+                <span>TIME BONUS</span>
+                <strong id="stat-bonus-score">0</strong>
+              </div>
+              <div class="stat-row stat-row-total">
+                <span>TOTAL SCORE</span>
+                <strong id="stat-total-score">0</strong>
+              </div>
+              <div class="stat-row">
+                <span>BEST RECORD</span>
+                <strong id="stat-high-score">0</strong>
+              </div>
+            </div>
+
+            <button id="overlay-action-btn" class="primary-btn" type="button">
+              START SHOW
+            </button>
+
+            <p id="overlay-hint" class="overlay-hint">
+              MOVE: ← → / A D &nbsp;·&nbsp; JUMP: SPACE / ↑ / W
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mobile / Touch Controls -->
+      <nav class="touch-controls" aria-label="Touch Game Controls">
+        <div class="touch-dpad">
+          <button
+            id="btn-left"
+            class="touch-btn touch-dir-btn"
+            type="button"
+            data-action="left"
+            aria-label="Move Left"
+          >
+            <span aria-hidden="true">◀</span>
+          </button>
+          <button
+            id="btn-right"
+            class="touch-btn touch-dir-btn"
+            type="button"
+            data-action="right"
+            aria-label="Move Right"
+          >
+            <span aria-hidden="true">▶</span>
+          </button>
+        </div>
+
+        <div class="controls-legend" aria-hidden="true">
+          <span>← → / A D : MOVE</span>
+          <span>SPACE / ↑ / W : JUMP</span>
+        </div>
+
+        <div class="touch-actions">
+          <button
+            id="btn-jump"
+            class="touch-btn touch-jump-btn"
+            type="button"
+            data-action="jump"
+            aria-label="Jump"
+          >
+            JUMP
+          </button>
+        </div>
+      </nav>
+    </section>
+  </main>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
