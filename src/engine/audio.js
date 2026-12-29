@@ -1,13 +1,11 @@
 /**
- * 서커스 v3.0 Web Audio API 경쾌한 서커스 BGM & 효과음 엔진
- * - 외부 오디오 파일 없이 부드러운 오르골·칼리오페 톤의 서커스 행진곡과 효과음을 합성합니다.
- * - 별 연속 획득 시 음계가 올라가는 콤보 사운드, 공중 묘기 차임, 완벽 통과 화음,
- *   쇼타임 피버 팡파르 및 BGM 속도 업을 지원합니다.
+ * 서커스 Web Audio API 경쾌한 서커스 BGM & 효과음 엔진
+ * - 점프, 별 획득(연속 상승 음계), 불고리 완벽 통과, 피격, 완주 효과음과
+ *   서커스 행진곡 BGM(소리 켜기/끄기 토글)을 제공합니다.
  */
 
 const MUTE_STORAGE_KEY = 'circus_v3_sound_muted';
 
-// 밝은 다장조 서커스 멜로디 (Hz)
 const CIRCUS_MELODY = [
   523.25, 659.25, 783.99, 659.25, 880.0, 783.99, 659.25, 587.33,
   523.25, 587.33, 659.25, 783.99, 659.25, 587.33, 523.25, 0,
@@ -22,7 +20,6 @@ const CIRCUS_BASS = [
   261.63, 329.63, 293.66, 392.0, 196.0, 293.66, 261.63, 196.0,
 ];
 
-// 별 연속 획득 상승 음계 (C5 -> C7 펜타토닉/메이저 조합)
 const STAR_SCALE = [
   523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98, 1760.0,
 ];
@@ -38,7 +35,6 @@ export class SoundEngine {
     this._bgmTimer = null;
     this._bgmStep = 0;
     this._bgmPlaying = false;
-    this._feverMode = false;
   }
 
   _loadMutedPref() {
@@ -57,9 +53,6 @@ export class SoundEngine {
     }
   }
 
-  /**
-   * 사용자 입력 시 AudioContext를 안전하게 활성화합니다.
-   */
   unlock() {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return false;
@@ -107,20 +100,11 @@ export class SoundEngine {
     return this.setMuted(!this._muted);
   }
 
-  setFeverMode(active) {
-    const next = Boolean(active);
-    if (this._feverMode === next) return;
-    this._feverMode = next;
-    if (this._bgmPlaying) {
-      this._restartBgmInterval();
-    }
-  }
-
   startBgm() {
     if (this._bgmPlaying) return;
     this._bgmPlaying = true;
     this._bgmStep = 0;
-    this._restartBgmInterval();
+    this._bgmTimer = window.setInterval(() => this._tickBgm(), 215);
   }
 
   stopBgm() {
@@ -129,15 +113,6 @@ export class SoundEngine {
       window.clearInterval(this._bgmTimer);
       this._bgmTimer = null;
     }
-  }
-
-  _restartBgmInterval() {
-    if (this._bgmTimer !== null) {
-      window.clearInterval(this._bgmTimer);
-      this._bgmTimer = null;
-    }
-    const stepMs = this._feverMode ? 170 : 215;
-    this._bgmTimer = window.setInterval(() => this._tickBgm(), stepMs);
   }
 
   _tickBgm() {
@@ -149,22 +124,11 @@ export class SoundEngine {
     const idx = this._bgmStep % CIRCUS_MELODY.length;
     const melodyHz = CIRCUS_MELODY[idx];
     const bassHz = CIRCUS_BASS[idx];
-    const dur = this._feverMode ? 0.14 : 0.17;
+    const dur = 0.17;
 
     if (melodyHz > 0) {
-      this._playTone(
-        this._feverMode ? melodyHz * 1.122 : melodyHz,
-        now,
-        dur,
-        'triangle',
-        0.32,
-        this._bgmGain
-      );
-      if (this._feverMode && idx % 2 === 0) {
-        this._playTone(melodyHz * 1.5, now + 0.03, 0.09, 'sine', 0.16, this._bgmGain);
-      }
+      this._playTone(melodyHz, now, dur, 'triangle', 0.32, this._bgmGain);
     }
-
     if (bassHz > 0) {
       this._playTone(bassHz, now, dur * 0.9, 'sine', 0.25, this._bgmGain);
     }
@@ -202,19 +166,6 @@ export class SoundEngine {
     this._playTone(300, now, 0.14, 'triangle', 0.34, this._sfxGain, 640);
   }
 
-  playAirTrick() {
-    if (!this.unlock() || this._muted || !this._ctx) return;
-    const now = this._ctx.currentTime;
-    const notes = [659.25, 880.0, 1174.66, 1318.51];
-    notes.forEach((hz, i) => {
-      this._playTone(hz, now + i * 0.04, 0.14, 'triangle', 0.28, this._sfxGain);
-    });
-  }
-
-  /**
-   * 별 획득 시 콤보에 따라 음계가 상승하는 효과음
-   * @param {number} comboStep
-   */
   playStarPickup(comboStep = 0) {
     if (!this.unlock() || this._muted || !this._ctx) return;
     const now = this._ctx.currentTime;
@@ -230,23 +181,6 @@ export class SoundEngine {
     [523.25, 659.25, 783.99, 1046.5].forEach((hz, i) => {
       this._playTone(hz, now + i * 0.032, 0.22, 'triangle', 0.26, this._sfxGain);
     });
-  }
-
-  playShowtimeStart() {
-    if (!this.unlock() || this._muted || !this._ctx) return;
-    const now = this._ctx.currentTime;
-    const fanfare = [523.25, 659.25, 783.99, 1046.5, 1318.51];
-    fanfare.forEach((hz, i) => {
-      this._playTone(hz, now + i * 0.06, 0.28, 'triangle', 0.34, this._sfxGain);
-      this._playTone(hz * 0.5, now + i * 0.06, 0.26, 'sine', 0.18, this._sfxGain);
-    });
-  }
-
-  playObstacleSmash() {
-    if (!this.unlock() || this._muted || !this._ctx) return;
-    const now = this._ctx.currentTime;
-    this._playTone(440, now, 0.12, 'triangle', 0.32, this._sfxGain, 980);
-    this._playTone(880, now + 0.04, 0.16, 'sine', 0.24, this._sfxGain);
   }
 
   playHit() {

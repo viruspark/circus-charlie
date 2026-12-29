@@ -1,14 +1,15 @@
 import { PASTEL_PALETTE } from './assets/palette.js';
 
 /**
- * 서커스 v3.0 코어 설정
- * 실제 일러스트 PNG 에셋 크기, 물리/공중 묘기/쇼타임 피버/판정 상수를 중앙 관리합니다.
+ * 서커스 코어 설정 — knowledge/animation_rules.md 수치 기준 반영
+ * 원작 방식(좌우 이동 + 단일 점프)과 3단 패럴랙스, 2프레임 달리기,
+ * 스쿼시 앤 스트레치·히트스톱·카메라 흔들림 수치를 정의합니다.
  */
 
 export const DISPLAY = Object.freeze({
   WIDTH: 960,
   HEIGHT: 540,
-  GROUND_Y: 472, // bg_stage1.png 모래 주로 중앙 하단 라인
+  GROUND_Y: 468, // bg_ground.png 모래 트랙 중앙 발바닥 접지 라인
 });
 
 export const LOOP = Object.freeze({
@@ -32,15 +33,50 @@ export const SCENES = Object.freeze({
 
 export const PHYSICS = Object.freeze({
   GRAVITY: 1760,
-  JUMP_VELOCITY: -680, // 경쾌하고 높은 포물선 점프
-  AIR_TRICK_VELOCITY: -510, // 공중 묘기 2단 도약
-  AIR_TRICK_SPIN_SEC: 0.42, // 360도 공중 묘기 회전 시간
+  JUMP_VELOCITY: -680, // 경쾌한 단일 점프 포물선
   MOVE_FORWARD_SPEED: 235,
   MOVE_BACKWARD_SPEED: 155,
   AIR_FORWARD_SPEED: 260,
   AIR_BACKWARD_SPEED: 150,
   AIR_CONTROL_ACCEL: 1050,
-  SHOWTIME_SPEED_MULT: 1.32,
+});
+
+export const ANIMATION_RULES = Object.freeze({
+  // 달리기 바운스 (2프레임 교차: 0.14s 간격, 전체 주기 0.28s)
+  RUN_CYCLE_SEC: 0.28,
+  RUN_FRAME_STEP_SEC: 0.14,
+  RUN_BOUNCE_PX: 6,
+  RUN_TILT_DEG: 2.5,
+
+  // 점프 이륙 스트레치 (0.10s)
+  TAKEOFF_SEC: 0.1,
+  TAKEOFF_SCALE_X: 0.9,
+  TAKEOFF_SCALE_Y: 1.14,
+  TAKEOFF_TILT_DEG: -8,
+
+  // 체공 정점 (Apex)
+  APEX_VY_THRESHOLD: 130,
+  APEX_SCALE_X: 1.02,
+  APEX_SCALE_Y: 0.98,
+
+  // 착지 스쿼시 (0.12s 유지 후 0.10s 탄성 복귀)
+  LAND_SQUASH_SEC: 0.12,
+  LAND_RECOVER_SEC: 0.1,
+  LAND_SCALE_X: 1.18,
+  LAND_SCALE_Y: 0.84,
+
+  // 히트스톱 & 화면 흔들림
+  PERFECT_HITSTOP_SEC: 0.06,
+  PERFECT_SHAKE_PX: 3,
+  PERFECT_SHAKE_SEC: 0.12,
+  HIT_HITSTOP_SEC: 0.12,
+  HIT_SHAKE_PX: 9,
+  HIT_SHAKE_SEC: 0.24,
+
+  // 배경 3단 패럴랙스 속도 비율
+  PARALLAX_SKY: 0.15,
+  PARALLAX_MID: 0.45,
+  PARALLAX_GROUND: 1.0,
 });
 
 export const GAMEPLAY = Object.freeze({
@@ -48,19 +84,12 @@ export const GAMEPLAY = Object.freeze({
   INITIAL_BONUS: 5000,
   BONUS_TICK_INTERVAL_SEC: 0.2,
   BONUS_TICK_AMOUNT: 10,
-  HITBOX_INSET_RATIO: 0.18, // 시각적 외곽선 대비 18% 관대한 판정
+  HITBOX_INSET_RATIO: 0.18, // 외곽 대비 18% 축소 (15~20% 기준)
   HIT_FREEZE_SEC: 1.0,
   INVULNERABLE_SEC: 1.4,
   CLEAR_CELEBRATION_SEC: 1.25,
-  PERFECT_HITSTOP_SEC: 0.06, // 완벽 통과 시 0.06초 히트스톱
-  PERFECT_CENTER_TOLERANCE: 40, // 불고리 중앙 완벽 통과 허용 오차(px)
+  PERFECT_CENTER_TOLERANCE: 40,
   COMBO_TIMEOUT_SEC: 3.2,
-  SHOWTIME_MAX_GAUGE: 100,
-  SHOWTIME_DURATION_SEC: 5.0,
-  SHOWTIME_STAR_GAIN: 9,
-  SHOWTIME_HOOP_GAIN: 14,
-  SHOWTIME_PERFECT_GAIN: 24,
-  SHOWTIME_TRICK_GAIN: 12,
 });
 
 export const STAGE1 = Object.freeze({
@@ -69,26 +98,22 @@ export const STAGE1 = Object.freeze({
   NAME: '1막 · 사자 불고리 묘기',
   TOTAL_METERS: 100,
   MARKER_STEP_METERS: 10,
-  PIXELS_PER_METER: 68, // 100m = 6800px 코스
+  PIXELS_PER_METER: 68,
   PLAYER_SCREEN_ANCHOR_X: 245,
-  PLAYER_DRAW_SIZE: 138,
+  PLAYER_DRAW_SIZE: 136,
   PLAYER_HIT_WIDTH: 76,
   PLAYER_HIT_HEIGHT: 78,
-  // 불항아리 (obstacle_pot.png)
-  FIRE_POT_DRAW_SIZE: 92,
+  FIRE_POT_DRAW_SIZE: 90,
   FIRE_POT_HIT_WIDTH: 46,
   FIRE_POT_HIT_HEIGHT: 56,
-  // 바닥 지지형 입체 불고리 (obstacle_hoop.png)
-  LARGE_HOOP_SIZE: 288,
-  SMALL_HOOP_SIZE: 248,
+  LARGE_HOOP_SIZE: 286,
+  SMALL_HOOP_SIZE: 246,
   HOOP_HOLE_TOP_RATIO: 0.24,
   HOOP_HOLE_BOTTOM_RATIO: 0.74,
   HOOP_RIM_HIT_WIDTH: 26,
   HOOP_RIM_HIT_HEIGHT: 28,
-  // 날개 달린 황금 별 (item_star.png)
   STAR_DRAW_SIZE: 46,
   STAR_PICKUP_RADIUS: 28,
-  // 100m 도착 시상대
   PODIUM_WIDTH: 126,
   PODIUM_HEIGHT: 48,
 });
@@ -105,12 +130,10 @@ export const DIFFICULTY = Object.freeze({
 export const SCORES = Object.freeze({
   STAR_BASE: 50,
   STAR_COMBO_STEP: 10,
-  AIR_TRICK_BONUS: 150,
   LARGE_RING_PASS: 100,
   SMALL_RING_PASS: 200,
   PERFECT_RING_BONUS: 300,
   FIRE_POT_JUMP: 200,
-  SHOWTIME_SMASH: 250,
   STAGE_CLEAR_FLAT: 1000,
 });
 

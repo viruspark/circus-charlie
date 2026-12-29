@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="description" content="서커스 실제 일러스트 에셋 및 이펙트 쇼케이스">
+  <meta name="description" content="서커스 3단 패럴랙스 배경 및 2프레임 달리기 일러스트 에셋 쇼케이스">
   <title>서커스 · 에셋 쇼케이스</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23FFF6E3'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%23F48484' stroke-width='7'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%23FFE084' stroke-width='3'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./style.css">
@@ -12,81 +12,102 @@
   <main class="showcase-shell">
     <header class="showcase-header">
       <div class="showcase-title-wrap">
-        <span class="showcase-badge">실사급 일러스트 에셋 스튜디오</span>
+        <span class="showcase-badge">파스텔 일러스트 에셋 스튜디오</span>
         <h1 class="showcase-heading">서커스 에셋 쇼케이스</h1>
         <p id="showcase-status" class="showcase-lead">
-          6종 고해상도 일러스트 에셋의 투명화 정제 상태와 라이브 연출·효과음을 한눈에 검수합니다.
+          3단 패럴랙스 배경 레이어, 2프레임 달리기 교차 모션, 입체 불고리 및 효과음을 한눈에 검수합니다.
         </p>
       </div>
       <a class="secondary-btn" href="./index.html">게임으로 돌아가기</a>
     </header>
 
-    <!-- 1. 6종 실제 일러스트 에셋 투명화 검수 -->
-    <section class="showcase-section" aria-labelledby="sec-pngs">
-      <div class="section-head">
-        <h2 id="sec-pngs">6종 일러스트 에셋 &amp; 투명 배경 검수</h2>
-      </div>
-      <div class="png-grid">
-        <article class="asset-card">
-          <canvas id="cv-png-run" class="checker-bg" width="260" height="220" aria-label="달리는 광대와 사자"></canvas>
-          <div class="asset-caption"><strong>달리는 광대와 사자</strong><span>외곽 투명 정제 · 밟는 리듬 바운스 적용</span></div>
-        </article>
-        <article class="asset-card">
-          <canvas id="cv-png-jump" class="checker-bg" width="260" height="220" aria-label="점프하는 광대와 사자"></canvas>
-          <div class="asset-caption"><strong>점프하는 광대와 사자</strong><span>도약 기울기 · 360도 공중 묘기 적용</span></div>
-        </article>
-        <article class="asset-card">
-          <canvas id="cv-png-hoop" class="checker-bg" width="260" height="220" aria-label="입체 불고리"></canvas>
-          <div class="asset-caption"><strong>입체 불고리 (좌/우 분리)</strong><span>중앙 구멍 투명화 · 뒷고리/앞고리 레이어 분리</span></div>
-        </article>
-        <article class="asset-card">
-          <canvas id="cv-png-pot" class="checker-bg" width="260" height="220" aria-label="불항아리"></canvas>
-          <div class="asset-caption"><strong>서커스 불항아리</strong><span>바닥 그림자 · 열기 글로우 및 불티 파티클</span></div>
-        </article>
-        <article class="asset-card">
-          <canvas id="cv-png-star" class="checker-bg" width="260" height="220" aria-label="날개 달린 황금 별"></canvas>
-          <div class="asset-caption"><strong>날개 달린 황금 별</strong><span>포물선 점프 가이드 · 획득 시 상승 음계</span></div>
-        </article>
-        <article class="asset-card">
-          <canvas id="cv-png-bg" width="260" height="220" aria-label="서커스 무대 배경"></canvas>
-          <div class="asset-caption"><strong>서커스 무대 배경</strong><span>16:9 심리스 미러링 패럴랙스 스크롤</span></div>
-        </article>
-      </div>
-    </section>
-
-    <!-- 2. 라이브 모션 · 입체 불고리 · 쇼타임 연출 미리보기 -->
+    <!-- 1. 라이브 3단 패럴랙스 & 2프레임 달리기 & 입체 불고리 미리보기 -->
     <section class="showcase-section" aria-labelledby="sec-live">
       <div class="section-head">
-        <h2 id="sec-live">라이브 연출 미리보기</h2>
+        <h2 id="sec-live">3단 패럴랙스 &amp; 2프레임 달리기 라이브 검수</h2>
       </div>
       <div class="live-fx-grid">
         <article class="asset-card">
-          <canvas id="cv-fx-hoop" width="340" height="230" aria-label="입체 불고리 통과 연출"></canvas>
+          <canvas id="cv-fx-parallax" width="340" height="220" aria-label="3단 패럴랙스 배경 스크롤 미리보기"></canvas>
           <div class="asset-caption">
-            <strong>입체 불고리 통과 &amp; 별빛 가이드</strong>
-            <span>뒷고리 → 광대와 사자 → 앞고리 순서로 통과하는 입체감</span>
+            <strong>3단 패럴랙스 배경 스크롤</strong>
+            <span>원경 하늘 0.15배 · 중경 천막 0.45배 · 근경 트랙 1.0배</span>
           </div>
         </article>
 
         <article class="asset-card">
-          <canvas id="cv-fx-trick" width="340" height="230" aria-label="공중 묘기 360도 회전 연출"></canvas>
+          <canvas id="cv-fx-run2" width="340" height="220" aria-label="2프레임 달리기 교차 미리보기"></canvas>
           <div class="asset-caption">
-            <strong>공중 묘기 (360도 회전 + 별빛 링)</strong>
-            <span>체공 중 추가 점프 시 황금 잔상과 별빛 파동 발동</span>
+            <strong>2프레임 달리기 교차 모션</strong>
+            <span>0.14초 간격(주기 0.28초) 교차 · 바운스 6px · ±2.5° 기울기</span>
           </div>
         </article>
 
         <article class="asset-card">
-          <canvas id="cv-fx-showtime" width="340" height="230" aria-label="쇼타임 피버 연출"></canvas>
+          <canvas id="cv-fx-hoop" width="340" height="220" aria-label="입체 불고리 단일 점프 통과 미리보기"></canvas>
           <div class="asset-caption">
-            <strong>쇼타임 피버 모드</strong>
-            <span>무지개빛 스포트라이트 · 종이꽃가루 · 무적 황금 후광</span>
+            <strong>입체 불고리 통과 &amp; 탄성 점프</strong>
+            <span>이륙 스트레치 · 체공 정점 · 착지 스쿼시 · 뒷고리/앞고리 분리</span>
           </div>
         </article>
       </div>
     </section>
 
-    <!-- 3. 효과음 미리듣기 & 조작 버튼 미리보기 -->
+    <!-- 2. 3단 배경 레이어 개별 검수 -->
+    <section class="showcase-section" aria-labelledby="sec-bg-layers">
+      <div class="section-head">
+        <h2 id="sec-bg-layers">3단 배경 레이어 개별 검수</h2>
+      </div>
+      <div class="live-fx-grid">
+        <article class="asset-card">
+          <canvas id="cv-png-sky" width="320" height="180" aria-label="원경 하늘 배경"></canvas>
+          <div class="asset-caption"><strong>원경 하늘·구름 (0.15배)</strong><span>파스텔 하늘과 뭉게구름 원경 레이어</span></div>
+        </article>
+        <article class="asset-card">
+          <canvas id="cv-png-mid" class="checker-bg" width="320" height="180" aria-label="중경 서커스 천막"></canvas>
+          <div class="asset-caption"><strong>중경 천막·관중석 (0.45배)</strong><span>투명 배경 정제 · 지평선 정렬 중경 레이어</span></div>
+        </article>
+        <article class="asset-card">
+          <canvas id="cv-png-ground" class="checker-bg" width="320" height="180" aria-label="근경 장식 펜스 및 모래 트랙"></canvas>
+          <div class="asset-caption"><strong>근경 펜스·모래 트랙 (1.0배)</strong><span>투명 배경 정제 · 발바닥 접지 기준 레이어</span></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- 3. 캐릭터 & 장애물 일러스트 투명화 검수 -->
+    <section class="showcase-section" aria-labelledby="sec-pngs">
+      <div class="section-head">
+        <h2 id="sec-pngs">캐릭터 · 장애물 · 보너스 투명 배경 검수</h2>
+      </div>
+      <div class="png-grid">
+        <article class="asset-card">
+          <canvas id="cv-png-run1" class="checker-bg" width="240" height="200" aria-label="달리는 광대와 사자 1프레임"></canvas>
+          <div class="asset-caption"><strong>달리기 1프레임 (뻗기)</strong><span>2프레임 달리기 교차 첫 번째 포즈</span></div>
+        </article>
+        <article class="asset-card">
+          <canvas id="cv-png-run2" class="checker-bg" width="240" height="200" aria-label="달리는 광대와 사자 2프레임"></canvas>
+          <div class="asset-caption"><strong>달리기 2프레임 (모으기)</strong><span>2프레임 달리기 교차 두 번째 포즈</span></div>
+        </article>
+        <article class="asset-card">
+          <canvas id="cv-png-jump" class="checker-bg" width="240" height="200" aria-label="점프하는 광대와 사자"></canvas>
+          <div class="asset-caption"><strong>단일 점프 포즈</strong><span>이륙 스트레치 · 체공 · 착지 스쿼시 적용</span></div>
+        </article>
+        <article class="asset-card">
+          <canvas id="cv-png-hoop" class="checker-bg" width="240" height="200" aria-label="입체 불고리"></canvas>
+          <div class="asset-caption"><strong>입체 불고리 (좌/우 분리)</strong><span>중앙 구멍 투명화 · 뒷고리/앞고리 레이어 분리</span></div>
+        </article>
+        <article class="asset-card">
+          <canvas id="cv-png-pot" class="checker-bg" width="240" height="200" aria-label="불항아리"></canvas>
+          <div class="asset-caption"><strong>서커스 불항아리</strong><span>바닥 그림자 · 열기 글로우 및 불티 파티클</span></div>
+        </article>
+        <article class="asset-card">
+          <canvas id="cv-png-star" class="checker-bg" width="240" height="200" aria-label="날개 달린 황금 별"></canvas>
+          <div class="asset-caption"><strong>날개 달린 황금 별</strong><span>포물선 점프 가이드 · 획득 시 상승 음계</span></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- 4. 효과음 미리듣기 & 조작 버튼 미리보기 -->
     <section class="showcase-section" aria-labelledby="sec-ui">
       <div class="section-head">
         <h2 id="sec-ui">효과음 미리듣기 &amp; 조작 버튼</h2>
@@ -97,9 +118,9 @@
           <div class="ui-btn-row">
             <button type="button" class="chip-btn" data-sfx="jump">점프</button>
             <button type="button" class="chip-btn" data-sfx="star">별 획득 (상승 음계)</button>
-            <button type="button" class="chip-btn" data-sfx="trick">공중 묘기</button>
             <button type="button" class="chip-btn" data-sfx="perfect">완벽 통과</button>
-            <button type="button" class="chip-btn" data-sfx="showtime">쇼타임 발동</button>
+            <button type="button" class="chip-btn" data-sfx="hit">피격</button>
+            <button type="button" class="chip-btn" data-sfx="clear">무대 완주</button>
           </div>
         </article>
 
@@ -111,7 +132,7 @@
             <button type="button" class="secondary-btn">처음으로</button>
             <button type="button" class="touch-btn touch-dir-btn" aria-label="왼쪽 이동">◀</button>
             <button type="button" class="touch-btn touch-dir-btn" aria-label="오른쪽 이동">▶</button>
-            <button type="button" class="touch-btn touch-jump-btn">점프 · 묘기</button>
+            <button type="button" class="touch-btn touch-jump-btn">점프</button>
           </div>
         </article>
       </div>
@@ -119,6 +140,7 @@
   </main>
 
   <script type="module">
+    import { ANIMATION_RULES } from './src/config.js';
     import { preloadGameAssets } from './src/assets/imageLoader.js';
     import { SoundEngine } from './src/engine/audio.js';
 
@@ -133,13 +155,13 @@
         else if (kind === 'star') {
           sound.playStarPickup(starComboStep);
           starComboStep = (starComboStep + 1) % 8;
-        } else if (kind === 'trick') sound.playAirTrick();
-        else if (kind === 'perfect') sound.playPerfectPass();
-        else if (kind === 'showtime') sound.playShowtimeStart();
+        } else if (kind === 'perfect') sound.playPerfectPass();
+        else if (kind === 'hit') sound.playHit();
+        else if (kind === 'clear') sound.playClear();
       });
     }
 
-    function drawCentered(ctx, canvasImg, pad = 16) {
+    function drawCentered(ctx, canvasImg, pad = 14) {
       const w = ctx.canvas.width;
       const h = ctx.canvas.height;
       ctx.clearRect(0, 0, w, h);
@@ -150,7 +172,7 @@
       ctx.drawImage(canvasImg, (w - dw) * 0.5, (h - dh) * 0.5, dw, dh);
     }
 
-    function drawMiniBg(ctx, bg, scrollX) {
+    function drawTiledLayer(ctx, img, scrollX, yOffset = 0) {
       const w = ctx.canvas.width;
       const h = ctx.canvas.height;
       const tileW = Math.round(h * (16 / 9));
@@ -159,41 +181,50 @@
       for (let i = -1; i <= 2; i += 1) {
         const idx = base + i;
         const dx = off + i * tileW;
+        if (dx + tileW < -2 || dx > w + 2) continue;
         ctx.save();
         if (Math.abs(idx) % 2 === 1) {
-          ctx.translate(dx + tileW, 0);
+          ctx.translate(dx + tileW, yOffset);
           ctx.scale(-1, 1);
-          ctx.drawImage(bg, 0, 0, tileW + 1, h);
+          ctx.drawImage(img, 0, 0, tileW + 1, h);
         } else {
-          ctx.drawImage(bg, dx, 0, tileW + 1, h);
+          ctx.drawImage(img, dx, yOffset, tileW + 1, h);
         }
         ctx.restore();
       }
+    }
+
+    function draw3LayerStage(ctx, assets, scrollX) {
+      drawTiledLayer(ctx, assets.bgSky.canvas, scrollX * ANIMATION_RULES.PARALLAX_SKY, 0);
+      drawTiledLayer(ctx, assets.bgMid.canvas, scrollX * ANIMATION_RULES.PARALLAX_MID, -3);
+      drawTiledLayer(ctx, assets.bgGround.canvas, scrollX * ANIMATION_RULES.PARALLAX_GROUND, 0);
     }
 
     const statusEl = document.getElementById('showcase-status');
     const assets = await preloadGameAssets(({ progress }) => {
       statusEl.textContent = `일러스트 에셋 불러오는 중... ${Math.round(progress * 100)}%`;
     });
-    statusEl.textContent = '6종 고해상도 일러스트 에셋의 투명화 정제 상태와 라이브 연출·효과음을 한눈에 검수합니다.';
+    statusEl.textContent =
+      '3단 패럴랙스 배경 레이어, 2프레임 달리기 교차 모션, 입체 불고리 및 효과음을 한눈에 검수합니다.';
 
-    // 정적 투명화 검수 카드 렌더링
-    drawCentered(document.getElementById('cv-png-run').getContext('2d'), assets.playerRun.canvas, 14);
-    drawCentered(document.getElementById('cv-png-jump').getContext('2d'), assets.playerJump.canvas, 14);
-    drawCentered(document.getElementById('cv-png-hoop').getContext('2d'), assets.obstacleHoop.canvas, 14);
-    drawCentered(document.getElementById('cv-png-pot').getContext('2d'), assets.obstaclePot.canvas, 18);
-    drawCentered(document.getElementById('cv-png-star').getContext('2d'), assets.itemStar.canvas, 22);
-    {
-      const bgCtx = document.getElementById('cv-png-bg').getContext('2d');
-      bgCtx.drawImage(assets.bgStage1.canvas, 0, 0, bgCtx.canvas.width, bgCtx.canvas.height);
-    }
+    // 3단 배경 개별 카드
+    drawCentered(document.getElementById('cv-png-sky').getContext('2d'), assets.bgSky.canvas, 0);
+    drawCentered(document.getElementById('cv-png-mid').getContext('2d'), assets.bgMid.canvas, 0);
+    drawCentered(document.getElementById('cv-png-ground').getContext('2d'), assets.bgGround.canvas, 0);
 
-    // 라이브 연출 3종 애니메이션
+    // 캐릭터/장애물 개별 카드
+    drawCentered(document.getElementById('cv-png-run1').getContext('2d'), assets.playerRun1.canvas, 12);
+    drawCentered(document.getElementById('cv-png-run2').getContext('2d'), assets.playerRun2.canvas, 12);
+    drawCentered(document.getElementById('cv-png-jump').getContext('2d'), assets.playerJump.canvas, 12);
+    drawCentered(document.getElementById('cv-png-hoop').getContext('2d'), assets.obstacleHoop.canvas, 12);
+    drawCentered(document.getElementById('cv-png-pot').getContext('2d'), assets.obstaclePot.canvas, 16);
+    drawCentered(document.getElementById('cv-png-star').getContext('2d'), assets.itemStar.canvas, 20);
+
+    // 라이브 3종 데모
+    const ctxParallax = document.getElementById('cv-fx-parallax').getContext('2d');
+    const ctxRun2 = document.getElementById('cv-fx-run2').getContext('2d');
     const ctxHoop = document.getElementById('cv-fx-hoop').getContext('2d');
-    const ctxTrick = document.getElementById('cv-fx-trick').getContext('2d');
-    const ctxShow = document.getElementById('cv-fx-showtime').getContext('2d');
 
-    const confettiColors = ['#FF8DA1', '#FFE074', '#89E3C6', '#8FD0FF', '#D2B8FF'];
     let last = performance.now();
     let elapsed = 0;
 
@@ -202,130 +233,85 @@
       last = now;
       elapsed += dt;
 
-      // 1. 입체 불고리 통과 데모
+      // 1. 3단 패럴랙스 스크롤 시연
+      draw3LayerStage(ctxParallax, assets, elapsed * 130);
+
+      // 2. 2프레임 달리기 교차 시연 (0.14s 간격 / 0.28s 주기, 6px 바운스, ±2.5° 기울기)
+      {
+        const w = ctxRun2.canvas.width;
+        const h = ctxRun2.canvas.height;
+        const groundY = Math.round(h * (468 / 540));
+        draw3LayerStage(ctxRun2, assets, elapsed * 175);
+
+        const frameIdx = Math.floor(elapsed / ANIMATION_RULES.RUN_FRAME_STEP_SEC) % 2;
+        const sprite = frameIdx === 1 ? assets.playerRun2 : assets.playerRun1;
+        const phase = (elapsed / ANIMATION_RULES.RUN_CYCLE_SEC) * Math.PI * 2;
+        const bounce = -Math.abs(Math.sin(phase)) * (ANIMATION_RULES.RUN_BOUNCE_PX * 0.75);
+        const tilt = Math.sin(phase) * ANIMATION_RULES.RUN_TILT_DEG * (Math.PI / 180);
+        const drawSize = 98;
+
+        ctxRun2.save();
+        ctxRun2.fillStyle = 'rgba(92, 58, 40, 0.26)';
+        ctxRun2.beginPath();
+        ctxRun2.ellipse(w * 0.5, groundY + 3, 32, 6.5, 0, 0, Math.PI * 2);
+        ctxRun2.fill();
+
+        ctxRun2.translate(w * 0.5, groundY + bounce);
+        ctxRun2.rotate(tilt);
+        ctxRun2.drawImage(
+          sprite.canvas,
+          -drawSize * 0.5,
+          -drawSize * sprite.bounds.footRatio,
+          drawSize,
+          drawSize
+        );
+        ctxRun2.restore();
+      }
+
+      // 3. 입체 불고리 단일 점프 통과 시연
       {
         const w = ctxHoop.canvas.width;
         const h = ctxHoop.canvas.height;
-        const groundY = h - 28;
-        drawMiniBg(ctxHoop, assets.bgStage1.canvas, elapsed * 40);
+        const groundY = Math.round(h * (468 / 540));
+        draw3LayerStage(ctxHoop, assets, elapsed * 95);
 
-        const hoopSize = 158;
-        const hoopX = w * 0.54;
+        const hoopSize = 152;
+        const hoopX = w * 0.52;
         const hoopTop = groundY - hoopSize * assets.obstacleHoop.bounds.footRatio;
         const backW = hoopSize * assets.obstacleHoop.splitRatio;
         const frontW = hoopSize - backW;
         const left = hoopX - backW;
 
-        // 황금 별 아크
-        for (let i = 0; i < 3; i += 1) {
-          const sx = hoopX - 58 + i * 58;
-          const sy = 96 - (i === 1 ? 20 : 0) + Math.sin(elapsed * 5 + i) * 3;
-          ctxHoop.drawImage(assets.itemStar.canvas, sx - 16, sy - 16, 32, 32);
-        }
-
-        // 뒷고리
         ctxHoop.drawImage(assets.obstacleHoop.backCanvas, left, hoopTop, backW + 1, hoopSize);
 
-        // 통과하는 플레이어
         const u = (elapsed * 0.55) % 1;
         const px = 42 + u * (w - 84);
         const arc = Math.sin(u * Math.PI);
-        const pSize = 84;
+        const isAir = arc > 0.08;
+        const sprite = isAir
+          ? assets.playerJump
+          : Math.floor(elapsed / ANIMATION_RULES.RUN_FRAME_STEP_SEC) % 2 === 1
+            ? assets.playerRun2
+            : assets.playerRun1;
+        const pSize = 86;
+
+        ctxHoop.save();
+        ctxHoop.translate(px, groundY - arc * 74);
+        if (isAir && u < 0.2) {
+          ctxHoop.scale(ANIMATION_RULES.TAKEOFF_SCALE_X, ANIMATION_RULES.TAKEOFF_SCALE_Y);
+        } else if (!isAir && u > 0.9) {
+          ctxHoop.scale(ANIMATION_RULES.LAND_SCALE_X, ANIMATION_RULES.LAND_SCALE_Y);
+        }
         ctxHoop.drawImage(
-          arc > 0.08 ? assets.playerJump.canvas : assets.playerRun.canvas,
-          px - pSize * 0.5,
-          groundY - arc * 72 - pSize * 0.92,
+          sprite.canvas,
+          -pSize * 0.5,
+          -pSize * sprite.bounds.footRatio,
           pSize,
           pSize
         );
+        ctxHoop.restore();
 
-        // 앞고리 (캐릭터 위를 덮음!)
         ctxHoop.drawImage(assets.obstacleHoop.frontCanvas, left + backW - 1, hoopTop, frontW + 1, hoopSize);
-      }
-
-      // 2. 공중 묘기 360도 회전 데모
-      {
-        const w = ctxTrick.canvas.width;
-        const h = ctxTrick.canvas.height;
-        const groundY = h - 28;
-        drawMiniBg(ctxTrick, assets.bgStage1.canvas, elapsed * 65);
-
-        const cycle = (elapsed % 1.6) / 1.6;
-        const lift = Math.sin(cycle * Math.PI) * 78;
-        const spin = cycle > 0.25 && cycle < 0.75 ? ((cycle - 0.25) / 0.5) * Math.PI * 2 : 0;
-        const cx = w * 0.5;
-        const cy = groundY - lift - 42;
-
-        if (cycle > 0.24 && cycle < 0.6) {
-          const rProg = (cycle - 0.24) / 0.36;
-          ctxTrick.save();
-          ctxTrick.globalAlpha = 1 - rProg;
-          ctxTrick.strokeStyle = '#FFE074';
-          ctxTrick.lineWidth = 4;
-          ctxTrick.beginPath();
-          ctxTrick.arc(cx, cy, 18 + rProg * 52, 0, Math.PI * 2);
-          ctxTrick.stroke();
-          ctxTrick.restore();
-        }
-
-        ctxTrick.save();
-        ctxTrick.translate(cx, cy);
-        ctxTrick.rotate(spin);
-        ctxTrick.drawImage(assets.playerJump.canvas, -46, -46, 92, 92);
-        ctxTrick.restore();
-      }
-
-      // 3. 쇼타임 피버 연출 데모
-      {
-        const w = ctxShow.canvas.width;
-        const h = ctxShow.canvas.height;
-        const groundY = h - 28;
-        drawMiniBg(ctxShow, assets.bgStage1.canvas, elapsed * 135);
-
-        // 무지개 스포트라이트
-        const hues = ['rgba(255,145,175,0.22)', 'rgba(145,232,206,0.22)', 'rgba(255,226,120,0.22)'];
-        for (let i = 0; i < 3; i += 1) {
-          const tx = 65 + i * 105;
-          const sway = Math.sin(elapsed * 3 + i * 2) * 55;
-          ctxShow.fillStyle = hues[i];
-          ctxShow.beginPath();
-          ctxShow.moveTo(tx - 14, 0);
-          ctxShow.lineTo(tx + 14, 0);
-          ctxShow.lineTo(tx + sway + 65, h);
-          ctxShow.lineTo(tx + sway - 65, h);
-          ctxShow.closePath();
-          ctxShow.fill();
-        }
-
-        // 종이꽃가루
-        for (let i = 0; i < 18; i += 1) {
-          const cx = ((i * 53 - elapsed * 70) % (w + 30) + w + 30) % (w + 30) - 15;
-          const cy = ((i * 37 + elapsed * 65) % h);
-          ctxShow.save();
-          ctxShow.translate(cx, cy);
-          ctxShow.rotate(elapsed * 4 + i);
-          ctxShow.fillStyle = confettiColors[i % confettiColors.length];
-          ctxShow.fillRect(-4, -2.5, 8, 5);
-          ctxShow.restore();
-        }
-
-        // 무적 황금 후광 + 질주하는 광대와 사자
-        const bounce = -Math.abs(Math.sin(elapsed * 12)) * 6;
-        const px = w * 0.48;
-        const py = groundY + bounce;
-        const aura = ctxShow.createRadialGradient(px, py - 42, 8, px, py - 42, 54);
-        aura.addColorStop(0, 'rgba(255, 240, 140, 0.65)');
-        aura.addColorStop(1, 'rgba(255, 240, 140, 0)');
-        ctxShow.fillStyle = aura;
-        ctxShow.beginPath();
-        ctxShow.arc(px, py - 42, 54, 0, Math.PI * 2);
-        ctxShow.fill();
-        ctxShow.drawImage(assets.playerRun.canvas, px - 46, py - 86, 92, 92);
-
-        // 무지개 테두리
-        ctxShow.strokeStyle = '#FFE074';
-        ctxShow.lineWidth = 6;
-        ctxShow.strokeRect(3, 3, w - 6, h - 6);
       }
 
       requestAnimationFrame(tick);

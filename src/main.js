@@ -8,7 +8,7 @@ import { assertValidStage } from './stages/stageInterface.js';
 import { Stage1Lion } from './stages/stage1_lion.js';
 
 /**
- * 서커스 v3.0 — 6종 PNG 에셋 프리로더 · Web Audio 사운드 · 씬 상태 머신
+ * 서커스 — 3단 패럴랙스 PNG 프리로더 · Web Audio 사운드 · 씬 상태 머신
  */
 class CircusApp {
   constructor() {
@@ -28,14 +28,8 @@ class CircusApp {
     this.ui = {
       score: document.getElementById('hud-score'),
       highScore: document.getElementById('hud-highscore'),
-      combo: document.getElementById('hud-combo'),
-      comboCapsule: document.getElementById('hud-combo-capsule'),
       distance: document.getElementById('hud-distance'),
       barDistance: document.getElementById('bar-distance'),
-      showtimeBox: document.getElementById('showtime-gauge-box'),
-      showtimeTitle: document.getElementById('hud-showtime-title'),
-      showtimeValue: document.getElementById('hud-showtime-value'),
-      barShowtime: document.getElementById('bar-showtime'),
       bonus: document.getElementById('hud-bonus'),
       lives: document.getElementById('hud-lives'),
       soundToggleBtn: document.getElementById('btn-sound-toggle'),
@@ -82,12 +76,8 @@ class CircusApp {
     this._hudCache = {
       score: '',
       highScore: '',
-      combo: '',
-      comboHot: false,
       distance: '',
       distancePct: -1,
-      showtimePct: -1,
-      showtimeActive: false,
       bonus: '',
       lives: '',
     };
@@ -239,7 +229,6 @@ class CircusApp {
     this.input.resetAll();
     this.stage.reset(this.stageContext);
     this.audio.unlock();
-    this.audio.setFeverMode(false);
     this.audio.startBgm();
     this._applyScene(SCENES.PLAYING);
     this._syncHud(true);
@@ -251,7 +240,6 @@ class CircusApp {
     this.input.resetAll();
     this.stage.reset(this.stageContext);
     this.audio.stopBgm();
-    this.audio.setFeverMode(false);
     this._applyScene(SCENES.TITLE);
     this._syncHud(true);
   }
@@ -290,13 +278,13 @@ class CircusApp {
     if (modalActions) modalActions.hidden = !this.assetsReady;
 
     if (nextScene === SCENES.TITLE) {
-      modalKicker.textContent = '실사급 파스텔 일러스트 에디션';
+      modalKicker.textContent = '파스텔 일러스트 에디션';
       modalTitle.textContent = '서커스';
       modalSubtitle.textContent = '1막 · 사자 불고리 묘기';
       modalStats.hidden = true;
       primaryBtn.textContent = '공연 시작';
       homeBtn.hidden = true;
-      modalHint.textContent = '공중에서 점프를 한 번 더 누르면 공중 묘기가 발동해요!';
+      modalHint.textContent = '이동: ← → 방향키 · 점프: 스페이스 / ↑';
       if (modalAssetLink) modalAssetLink.hidden = false;
     } else if (nextScene === SCENES.CLEAR) {
       modalKicker.textContent = '100m 완주 성공!';
@@ -361,12 +349,8 @@ class CircusApp {
     const stageHud = this.stage.getHudState();
     const scoreStr = this._formatScore(this.score);
     const highScoreStr = this._formatScore(this.highScore);
-    const comboStr = `${stageHud.combo}연속`;
-    const comboHot = stageHud.combo >= 3;
-    const distanceStr = `${stageHud.distanceMeters}m / ${stageHud.totalMeters}m`;
+    const distanceStr = `${stageHud.stageNumber}막 · ${stageHud.distanceMeters}m / ${stageHud.totalMeters}m`;
     const distancePct = Math.round(stageHud.progressRatio * 100);
-    const showtimePct = stageHud.showtimeGauge;
-    const showtimeActive = stageHud.showtimeActive;
     const bonusStr = String(stageHud.bonus).padStart(4, '0');
     const livesStr = this.lives > 0 ? Array.from({ length: this.lives }, () => '♥').join(' ') : '없음';
 
@@ -378,14 +362,6 @@ class CircusApp {
       this._hudCache.highScore = highScoreStr;
       if (this.ui.highScore) this.ui.highScore.textContent = highScoreStr;
     }
-    if (force || this._hudCache.combo !== comboStr) {
-      this._hudCache.combo = comboStr;
-      if (this.ui.combo) this.ui.combo.textContent = comboStr;
-    }
-    if (force || this._hudCache.comboHot !== comboHot) {
-      this._hudCache.comboHot = comboHot;
-      if (this.ui.comboCapsule) this.ui.comboCapsule.classList.toggle('is-hot', comboHot);
-    }
     if (force || this._hudCache.distance !== distanceStr) {
       this._hudCache.distance = distanceStr;
       if (this.ui.distance) this.ui.distance.textContent = distanceStr;
@@ -393,20 +369,6 @@ class CircusApp {
     if (force || this._hudCache.distancePct !== distancePct) {
       this._hudCache.distancePct = distancePct;
       if (this.ui.barDistance) this.ui.barDistance.style.width = `${distancePct}%`;
-    }
-    if (force || this._hudCache.showtimePct !== showtimePct || this._hudCache.showtimeActive !== showtimeActive) {
-      this._hudCache.showtimePct = showtimePct;
-      this._hudCache.showtimeActive = showtimeActive;
-      if (this.ui.barShowtime) this.ui.barShowtime.style.width = `${showtimePct}%`;
-      if (this.ui.showtimeValue) {
-        this.ui.showtimeValue.textContent = showtimeActive ? '발동 중!' : `${showtimePct}%`;
-      }
-      if (this.ui.showtimeTitle) {
-        this.ui.showtimeTitle.textContent = showtimeActive ? '쇼타임!' : '쇼타임 게이지';
-      }
-      if (this.ui.showtimeBox) {
-        this.ui.showtimeBox.classList.toggle('is-fever', showtimeActive);
-      }
     }
     if (force || this._hudCache.bonus !== bonusStr) {
       this._hudCache.bonus = bonusStr;
@@ -462,7 +424,6 @@ class CircusApp {
       }),
       startNewRun: () => this.startNewRun(),
       returnToTitle: () => this.returnToTitle(),
-      triggerShowtime: () => this.stage.triggerShowtime(this.stageContext),
       stepFixed: (frames = 1) => {
         for (let i = 0; i < frames; i += 1) {
           this._update(1 / 60);
@@ -473,7 +434,7 @@ class CircusApp {
       spawnTestRing: (isSmall = false, offsetX = 180) => {
         this.stage.rings.push({
           worldX: this.stage.player.worldX + offsetX,
-          size: isSmall ? 248 : 288,
+          size: isSmall ? 246 : 286,
           speed: isSmall ? 182 : 148,
           isSmall,
           hasCenterStar: isSmall,
@@ -490,9 +451,9 @@ class CircusApp {
         this.stage.player.vy = 0;
         this.stage.player.grounded = true;
         this.stage.player.invulnTimer = 0;
-        this.stage.player.airTrickUsed = false;
-        this.stage.player.spinTimer = 0;
-        this.stage.player.spinAngle = 0;
+        this.stage.player.takeoffTimer = 0;
+        this.stage.player.landSquashTimer = 0;
+        this.stage.player.landRecoverTimer = 0;
         this.stage.rings = [];
         this.stage._updateCamera();
       },

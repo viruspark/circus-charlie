@@ -191,11 +191,6 @@ body {
   box-shadow: inset 0 1.5px 0 #ffffff;
 }
 
-.hud-capsule-combo.is-hot {
-  background: linear-gradient(180deg, #fff7d6 0%, #ffe08a 100%);
-  border-color: var(--yellow-deep);
-}
-
 .hud-label {
   font-size: 0.67rem;
   font-weight: 800;
@@ -216,8 +211,8 @@ body {
   color: #b46a0b;
 }
 
-.hud-value-combo {
-  color: #c2553a;
+.hud-value-mint {
+  color: #26745e;
 }
 
 .hud-value-sky {
@@ -229,58 +224,17 @@ body {
   letter-spacing: 0.06em;
 }
 
-/* 거리 진행도 & 쇼타임 게이지 바 */
-.hud-gauges {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.45rem;
-}
-
-.gauge-box {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-  padding: 0.28rem 0.52rem 0.34rem;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.82);
-  border: 1.8px solid rgba(224, 189, 148, 0.85);
-}
-
-.gauge-box-showtime.is-fever {
-  border-color: var(--coral-deep);
-  background: linear-gradient(90deg, #fff2f4, #fff8d9, #ecfcf6);
-  box-shadow: 0 0 0 2px rgba(242, 117, 126, 0.25);
-}
-
-.gauge-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.35rem;
-  font-size: 0.7rem;
-  font-weight: 800;
-}
-
-.gauge-title {
-  color: var(--ink-soft);
-}
-
-.gauge-box-showtime.is-fever .gauge-title {
-  color: var(--coral-deep);
-}
-
-.gauge-value {
-  font-variant-numeric: tabular-nums;
-  color: var(--ink);
-  font-weight: 900;
+/* 거리 진행도 바 (0m ~ 100m) */
+.hud-progress-row {
+  padding-inline: 0.1rem;
 }
 
 .gauge-track {
   position: relative;
-  block-size: 11px;
+  block-size: 9px;
   border-radius: 999px;
   background: #f2e2cb;
-  border: 1.6px solid var(--ink);
+  border: 1.5px solid var(--ink);
   overflow: hidden;
 }
 
@@ -295,17 +249,13 @@ body {
   content: "";
   position: absolute;
   inset: 1px 4px auto 4px;
-  block-size: 3px;
+  block-size: 2.5px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.55);
 }
 
 .gauge-fill-distance {
   background: linear-gradient(90deg, #6cd2b4 0%, #ffd76c 100%);
-}
-
-.gauge-fill-showtime {
-  background: linear-gradient(90deg, #ff8ba0 0%, #ffd86b 50%, #7be2c5 100%);
 }
 
 /* 16:9 게임 캔버스 */
@@ -657,9 +607,8 @@ body {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .hud-gauges {
-    grid-template-columns: 1fr 1fr;
-    gap: 0.32rem;
+  .hud-capsule-stage {
+    grid-column: span 2;
   }
 
   .controls-legend {
@@ -673,7 +622,7 @@ body {
   }
 
   .touch-jump-btn {
-    min-inline-size: 132px;
+    min-inline-size: 122px;
   }
 }
 
@@ -688,7 +637,7 @@ body {
   }
 
   .hud-top-row,
-  .hud-gauges {
+  .hud-progress-row {
     display: none;
   }
 

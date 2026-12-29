@@ -1,4 +1,5 @@
 import {
+  ANIMATION_RULES,
   DIFFICULTY,
   DISPLAY,
   GAMEPLAY,
@@ -14,7 +15,8 @@ import { BaseStage } from './stageInterface.js';
 const TOTAL_COURSE_PX = STAGE1.TOTAL_METERS * STAGE1.PIXELS_PER_METER;
 const MIN_CAMERA_X = -120;
 const MAX_CAMERA_X = TOTAL_COURSE_PX - 620;
-const CONFETTI_COLORS = ['#FF8DA1', '#FFE074', '#89E3C6', '#8FD0FF', '#D2B8FF', '#FFA86A'];
+const DEG_TO_RAD = Math.PI / 180;
+const SPARKLE_COLORS = ['#FF8DA1', '#FFE074', '#89E3C6', '#8FD0FF', '#D2B8FF', '#FFA86A'];
 
 function shrinkRect(x, y, w, h, ratio = GAMEPLAY.HITBOX_INSET_RATIO) {
   const dx = w * ratio * 0.5;
@@ -40,12 +42,16 @@ function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }
 
+function lerp(a, b, t) {
+  return a + (b - a) * t;
+}
+
 /**
- * 1막 · 사자 불고리 묘기 v3.0
- * - 6종 실사급 일러스트 PNG 전면 적용 (심리스 미러링 배경, 달리기/점프 스프라이트,
- *   좌/우 레이어 분리 입체 불고리, 불항아리, 날개 달린 황금 별)
- * - 황금 별빛 아크 가이드, 공중 묘기(360도 2단 도약), 불고리 완벽 통과(히트스톱+줌 펀치),
- *   쇼타임 피버(5초 무지개 스포트라이트·무적 돌파·종이꽃가루 폭죽) 지원
+ * 1막 · 사자 불고리 묘기
+ * - 3단 패럴랙스 배경: 원경 bg_sky(0.15x) / 중경 bg_mid(0.45x) / 근경 bg_ground(1.0x)
+ * - 2프레임 달리기 교차 (player_run.png ↔ player_run_2.png, 0.14s 간격 / 0.28s 주기)
+ * - knowledge/animation_rules.md 수치 기준 적용 (바운스·이륙 스트레치·정점·착지 스쿼시·히트스톱·흔들림)
+ * - 원작 방식(좌우 이동 + 단일 점프) 복원: 이단점프·피버(쇼타임) 제거
  */
 export class Stage1Lion extends BaseStage {
   constructor() {
@@ -64,26 +70,25 @@ export class Stage1Lion extends BaseStage {
     this.phase = 'playing'; // 'playing' | 'hit' | 'clearing' | 'cleared'
     this.phaseTimer = 0;
 
-    // 콤보 & 쇼타임 피버 & 연출 타이머
     this.combo = 0;
     this.comboTimer = 0;
-    this.showtimeGauge = 0;
-    this.showtimeActive = false;
-    this.showtimeTimer = 0;
+
+    // 히트스톱 & 카메라 흔들림 & 미세 줌 펀치
     this.hitstopTimer = 0;
     this.cameraZoom = 1;
-    this.screenShake = 0;
+    this.shakeAmp = 0;
+    this.shakeTimer = 0;
+    this.shakeDuration = 0;
 
     this.player = this._createInitialPlayer();
 
     this.firePots = [];
     this.rings = [];
     this.stars = [];
-    this.flyingDebris = [];
     this.popups = [];
     this.afterimages = [];
     this.particles = [];
-    this.ringsWaves = [];
+    this.ringWaves = [];
     this.confetti = this._createAmbientConfetti();
 
     this.ringSpawnTimer = 1.5;
@@ -104,13 +109,15 @@ export class Stage1Lion extends BaseStage {
       vy: 0,
       grounded: true,
       facing: 1,
-      runCycle: 0,
+      runTimer: 0, // 초 단위 달리기 사이클 (0.28s 주기, 0.14s 프레임 교차)
+      runFrame: 0, // 0: player_run.png, 1: player_run_2.png
       invulnTimer: 0,
-      squashX: 1,
-      squashY: 1,
-      airTrickUsed: false,
-      spinTimer: 0,
-      spinAngle: 0,
+      takeoffTimer: 0, // 이륙 스트레치 0.10s
+      landSquashTimer: 0, // 착지 스쿼시 0.12s
+      landRecoverTimer: 0, // 탄성 복귀 0.10s
+      scaleX: 1,
+      scaleY: 1,
+      tiltRad: 0,
     };
   }
 
@@ -120,10 +127,7 @@ export class Stage1Lion extends BaseStage {
       perfectPasses: 0,
       smallRingsCleared: 0,
       starsCollected: 0,
-      airTricksDone: 0,
       firePotsCleared: 0,
-      showtimesTriggered: 0,
-      obstaclesSmashed: 0,
       hitsTaken: 0,
       maxCombo: 0,
     };
@@ -131,16 +135,16 @@ export class Stage1Lion extends BaseStage {
 
   _createAmbientConfetti() {
     const items = [];
-    for (let i = 0; i < 24; i += 1) {
+    for (let i = 0; i < 20; i += 1) {
       items.push({
-        x: (i * 73) % DISPLAY.WIDTH,
-        y: (i * 41) % (DISPLAY.GROUND_Y - 40),
-        vx: -18 - (i % 4) * 8,
-        vy: 16 + (i % 3) * 9,
+        x: (i * 79) % DISPLAY.WIDTH,
+        y: (i * 43) % (DISPLAY.GROUND_Y - 50),
+        vx: -16 - (i % 4) * 7,
+        vy: 14 + (i % 3) * 8,
         size: 5 + (i % 3) * 2,
         rot: i * 0.7,
-        vRot: (i % 2 === 0 ? 1 : -1) * (1.8 + (i % 3)),
-        color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+        vRot: (i % 2 === 0 ? 1 : -1) * (1.6 + (i % 3)),
+        color: SPARKLE_COLORS[i % SPARKLE_COLORS.length],
       });
     }
     return items;
@@ -160,12 +164,11 @@ export class Stage1Lion extends BaseStage {
 
     this.combo = 0;
     this.comboTimer = 0;
-    this.showtimeGauge = 0;
-    this.showtimeActive = false;
-    this.showtimeTimer = 0;
     this.hitstopTimer = 0;
     this.cameraZoom = 1;
-    this.screenShake = 0;
+    this.shakeAmp = 0;
+    this.shakeTimer = 0;
+    this.shakeDuration = 0;
 
     this.player = this._createInitialPlayer();
     this.stats = this._createInitialStats();
@@ -176,7 +179,6 @@ export class Stage1Lion extends BaseStage {
     this.firePots = [];
     this.stars = [];
 
-    // 10m ~ 90m 불항아리 + 점프 궤적을 안내하는 황금 별빛 아크 배치
     for (
       let meter = STAGE1.MARKER_STEP_METERS;
       meter < STAGE1.TOTAL_METERS;
@@ -190,22 +192,18 @@ export class Stage1Lion extends BaseStage {
         height: STAGE1.FIRE_POT_HIT_HEIGHT,
         airbornePass: false,
         scored: false,
-        smashed: false,
       });
 
-      // 각 불항아리 위로 점프 타이밍을 유도하는 5개의 황금 별 포물선
       this._spawnStarArc(potX, DISPLAY.GROUND_Y - 42, 165, 118, 5);
     }
 
-    // 시작 구간(3.5m~6.5m)에도 첫 점프를 유도하는 반가운 황금 별 라인 배치
     this._spawnStarArc(5 * STAGE1.PIXELS_PER_METER, DISPLAY.GROUND_Y - 40, 150, 108, 4);
 
     this.rings = [];
-    this.flyingDebris = [];
     this.popups = [];
     this.afterimages = [];
     this.particles = [];
-    this.ringsWaves = [];
+    this.ringWaves = [];
     this.ringSpawnTimer = 1.65;
     this.ringSpawnCount = 0;
     this.runDustTimer = 0;
@@ -230,39 +228,37 @@ export class Stage1Lion extends BaseStage {
     }
   }
 
-  /**
-   * 타이틀/클리어/게임오버 중에도 살아 움직이는 파스텔 서커스 무대 연출
-   */
   updateAmbient(dt, isTitle = false) {
     this.time += dt;
-    this._updateAmbientConfetti(dt, false);
+    this._updateAmbientConfetti(dt);
     this._updateParticles(dt);
     this._updatePopups(dt);
     this._updateRingWaves(dt);
-    this._relaxJuice(dt);
+    this._updateCameraEffects(dt);
 
     if (isTitle) {
       this.ambientScrollX += 115 * dt;
-      this.player.runCycle += dt * 11;
+      this.player.runTimer += dt;
+      this.player.runFrame =
+        Math.floor(this.player.runTimer / ANIMATION_RULES.RUN_FRAME_STEP_SEC) % 2;
       this.runDustTimer -= dt;
       if (this.runDustTimer <= 0) {
         this.runDustTimer = 0.16;
-        this._emitDust(this.cameraX + 240, DISPLAY.GROUND_Y, 2);
+        this._emitDust(this.ambientScrollX + 240, DISPLAY.GROUND_Y, 2);
       }
     }
   }
 
   update(dt, input, context) {
     this.time += dt;
-    this._relaxJuice(dt);
-    this._updateAmbientConfetti(dt, this.showtimeActive);
+    this._updateCameraEffects(dt);
+    this._updateAmbientConfetti(dt);
     this._updateParticles(dt);
     this._updateRingWaves(dt);
     this._updateAfterimages(dt);
-    this._updateFlyingDebris(dt);
     this._updatePopups(dt);
 
-    // 완벽 통과 0.06초 짧은 히트스톱 (파티클/줌 연출은 유지해 짜릿한 손맛 극대화)
+    // 히트스톱 (완벽 통과 0.06s, 피격 0.12s)
     if (this.hitstopTimer > 0) {
       this.hitstopTimer = Math.max(0, this.hitstopTimer - dt);
       return;
@@ -276,7 +272,7 @@ export class Stage1Lion extends BaseStage {
           context.onGameOver();
           return;
         }
-        this._respawnAtCheckpoint(input, context);
+        this._respawnAtCheckpoint(input);
       }
       return;
     }
@@ -289,7 +285,9 @@ export class Stage1Lion extends BaseStage {
       this.player.vx = 0;
       this.player.vy = 0;
       this.player.grounded = true;
-      this.player.spinAngle = 0;
+      this.player.scaleX = 1;
+      this.player.scaleY = 1;
+      this.player.tiltRad = 0;
       this._updateCamera();
 
       if (Math.random() < 0.35) {
@@ -302,7 +300,6 @@ export class Stage1Lion extends BaseStage {
 
       if (this.phaseTimer <= 0) {
         this.phase = 'cleared';
-        this._endShowtime(context, false);
         context.addScore(SCORES.STAGE_CLEAR_FLAT, 'stage_clear');
         context.audio?.playClear();
         context.onStageClear(this.bonus);
@@ -314,10 +311,10 @@ export class Stage1Lion extends BaseStage {
       return;
     }
 
-    // 1. 입력 타이머(점프 버퍼 100ms, 코요테 80ms)
+    // 1. 입력 타이머 (점프 버퍼 100ms, 코요테 타임 80ms)
     input.update(dt, this.player.grounded);
 
-    // 2. 콤보 유지 타이머
+    // 2. 별 연속 콤보 타이머
     if (this.combo > 0) {
       this.comboTimer -= dt;
       if (this.comboTimer <= 0) {
@@ -325,16 +322,7 @@ export class Stage1Lion extends BaseStage {
       }
     }
 
-    // 3. 쇼타임 피버 타이머
-    if (this.showtimeActive) {
-      this.showtimeTimer -= dt;
-      this.showtimeGauge = Math.max(0, (this.showtimeTimer / GAMEPLAY.SHOWTIME_DURATION_SEC) * 100);
-      if (this.showtimeTimer <= 0) {
-        this._endShowtime(context, true);
-      }
-    }
-
-    // 4. 보너스 타이머 감소
+    // 3. 보너스 타이머 감소
     this.bonusTickAccum += dt;
     while (this.bonusTickAccum >= GAMEPLAY.BONUS_TICK_INTERVAL_SEC) {
       this.bonusTickAccum -= GAMEPLAY.BONUS_TICK_INTERVAL_SEC;
@@ -349,11 +337,12 @@ export class Stage1Lion extends BaseStage {
       this.player.invulnTimer = Math.max(0, this.player.invulnTimer - dt);
     }
 
-    // 5. 플레이어 이동 · 점프 · 공중 묘기(에어 트릭) 물리
+    // 4. 플레이어 이동 & 단일 점프 물리 & 탄성 애니메이션
     this._updatePlayerPhysics(dt, input, context);
+    this._updatePlayerAnimation(dt);
     this._updateCamera();
 
-    // 6. 100m 완주 판정
+    // 5. 100m 완주 판정
     if (this.player.worldX >= TOTAL_COURSE_PX - 22) {
       this.phase = 'clearing';
       this.phaseTimer = GAMEPLAY.CLEAR_CELEBRATION_SEC;
@@ -363,30 +352,32 @@ export class Stage1Lion extends BaseStage {
       return;
     }
 
-    // 7. 장애물 불티 파티클, 황금 별, 입체 불고리, 불항아리 업데이트
+    // 6. 황금 별, 입체 불고리, 불항아리, 불티 파티클 업데이트
     this._updateStars(dt, context);
     this._updateRings(dt, context);
     this._updateFirePots(context);
     this._emitObstacleEmbers(dt);
   }
 
-  _relaxJuice(dt) {
-    const squashRate = Math.min(1, dt * 13);
-    this.player.squashX += (1 - this.player.squashX) * squashRate;
-    this.player.squashY += (1 - this.player.squashY) * squashRate;
+  _triggerScreenShake(ampPx, durationSec) {
+    this.shakeAmp = ampPx;
+    this.shakeDuration = durationSec;
+    this.shakeTimer = durationSec;
+  }
+
+  _updateCameraEffects(dt) {
     this.cameraZoom += (1 - this.cameraZoom) * Math.min(1, dt * 10);
-    if (this.screenShake > 0) {
-      this.screenShake = Math.max(0, this.screenShake - dt * 28);
+    if (this.shakeTimer > 0) {
+      this.shakeTimer = Math.max(0, this.shakeTimer - dt);
     }
   }
 
   _updatePlayerPhysics(dt, input, context) {
     const axis = input.getHorizontalAxis();
-    const speedMult = this.showtimeActive ? PHYSICS.SHOWTIME_SPEED_MULT : 1;
 
     if (this.player.grounded) {
       if (axis > 0) {
-        this.player.vx = PHYSICS.MOVE_FORWARD_SPEED * speedMult;
+        this.player.vx = PHYSICS.MOVE_FORWARD_SPEED;
         this.player.facing = 1;
       } else if (axis < 0) {
         this.player.vx = -PHYSICS.MOVE_BACKWARD_SPEED;
@@ -397,7 +388,7 @@ export class Stage1Lion extends BaseStage {
     } else {
       let targetVx = this.player.vx;
       if (axis > 0) {
-        targetVx = PHYSICS.AIR_FORWARD_SPEED * speedMult;
+        targetVx = PHYSICS.AIR_FORWARD_SPEED;
         this.player.facing = 1;
       } else if (axis < 0) {
         targetVx = -PHYSICS.AIR_BACKWARD_SPEED;
@@ -412,59 +403,20 @@ export class Stage1Lion extends BaseStage {
       }
     }
 
-    // 1단 점프 (100ms 버퍼링 + 80ms 코요테 타임)
+    // 원작과 동일한 단일 점프 (착지 전 재점프 불가, 100ms 버퍼링 + 80ms 코요테 타임)
     if (input.consumeJump(this.player.grounded)) {
       this.player.vy = PHYSICS.JUMP_VELOCITY;
       this.player.grounded = false;
-      this.player.airTrickUsed = false;
-      this.player.spinTimer = 0;
-      this.player.spinAngle = 0;
-      this.player.squashX = 0.85;
-      this.player.squashY = 1.18;
+      this.player.takeoffTimer = ANIMATION_RULES.TAKEOFF_SEC;
+      this.player.landSquashTimer = 0;
+      this.player.landRecoverTimer = 0;
       this._emitDust(this.player.worldX, DISPLAY.GROUND_Y, 6);
       this._emitSparkles(this.player.worldX, DISPLAY.GROUND_Y - 18, 5);
       context.audio?.playJump();
       if (axis > 0) {
-        this.player.vx = PHYSICS.AIR_FORWARD_SPEED * speedMult;
+        this.player.vx = PHYSICS.AIR_FORWARD_SPEED;
       } else if (axis < 0) {
         this.player.vx = -PHYSICS.AIR_BACKWARD_SPEED;
-      }
-    } else if (
-      !this.player.grounded &&
-      !this.player.airTrickUsed &&
-      this.player.y < DISPLAY.GROUND_Y - 16 &&
-      input.consumeAirTrick()
-    ) {
-      // 공중 묘기(에어 트릭): 1회 추가 도약 + 360도 회전 + 별빛 링 + 보너스 점수!
-      this.player.airTrickUsed = true;
-      this.player.vy = PHYSICS.AIR_TRICK_VELOCITY;
-      this.player.spinTimer = PHYSICS.AIR_TRICK_SPIN_SEC;
-      this.player.spinAngle = 0;
-      this.player.squashX = 0.88;
-      this.player.squashY = 1.15;
-      this.stats.airTricksDone += 1;
-
-      context.addScore(SCORES.AIR_TRICK_BONUS, 'air_trick');
-      context.audio?.playAirTrick();
-      this._addShowtimeGauge(GAMEPLAY.SHOWTIME_TRICK_GAIN, context);
-      this._spawnRingWave(this.player.worldX, this.player.y - 54, '#FFE074', 56);
-      this._emitSparkles(this.player.worldX, this.player.y - 54, 12);
-      this._spawnPopup(
-        this.player.worldX,
-        this.player.y - 118,
-        `묘기 성공! +${SCORES.AIR_TRICK_BONUS}`,
-        '#FFE47A',
-        19
-      );
-    }
-
-    // 360도 공중 묘기 회전 보간
-    if (this.player.spinTimer > 0) {
-      this.player.spinTimer = Math.max(0, this.player.spinTimer - dt);
-      const progress = 1 - this.player.spinTimer / PHYSICS.AIR_TRICK_SPIN_SEC;
-      this.player.spinAngle = progress * Math.PI * 2;
-      if (this.player.spinTimer === 0) {
-        this.player.spinAngle = 0;
       }
     }
 
@@ -476,20 +428,18 @@ export class Stage1Lion extends BaseStage {
       this.player.vy += PHYSICS.GRAVITY * dt;
       this.player.y += this.player.vy * dt;
 
-      // 점프 중 잔상 & 황금 스파클 트레일
+      // 점프 중 은은한 잔상 & 스파클 트레일
       this.trailTimer -= dt;
       if (this.trailTimer <= 0) {
-        this.trailTimer = this.showtimeActive || this.player.spinTimer > 0 ? 0.035 : 0.065;
+        this.trailTimer = 0.068;
         this.afterimages.push({
           worldX: this.player.worldX,
           y: this.player.y,
           facing: this.player.facing,
-          spinAngle: this.player.spinAngle,
-          life: 0.22,
-          maxLife: 0.22,
-          rainbow: this.showtimeActive,
+          life: 0.2,
+          maxLife: 0.2,
         });
-        if (this.player.vy < 40 || this.showtimeActive) {
+        if (this.player.vy < 40) {
           this._emitSparkles(this.player.worldX - 18 * this.player.facing, this.player.y - 34, 1);
         }
       }
@@ -498,38 +448,90 @@ export class Stage1Lion extends BaseStage {
         this.player.y = DISPLAY.GROUND_Y;
         this.player.vy = 0;
         this.player.grounded = true;
-        this.player.airTrickUsed = false;
-        this.player.spinTimer = 0;
-        this.player.spinAngle = 0;
-        this.player.squashX = 1.2;
-        this.player.squashY = 0.83;
+        this.player.takeoffTimer = 0;
+        this.player.landSquashTimer = ANIMATION_RULES.LAND_SQUASH_SEC;
+        this.player.landRecoverTimer = ANIMATION_RULES.LAND_RECOVER_SEC;
         this._emitDust(this.player.worldX, DISPLAY.GROUND_Y, 8);
       }
     }
 
-    // 달리기 리듬 & 발밑 먼지 파티클
+    // 2프레임 달리기 교차(0.14s 간격 / 0.28s 주기) & 발밑 모래 먼지
     if (this.player.grounded && Math.abs(this.player.vx) > 10) {
-      this.player.runCycle += dt * (Math.abs(this.player.vx) * 0.056);
+      this.player.runTimer += dt;
+      this.player.runFrame =
+        Math.floor(this.player.runTimer / ANIMATION_RULES.RUN_FRAME_STEP_SEC) % 2;
       this.runDustTimer -= dt;
       if (this.runDustTimer <= 0) {
-        this.runDustTimer = this.showtimeActive ? 0.08 : 0.14;
+        this.runDustTimer = ANIMATION_RULES.RUN_FRAME_STEP_SEC;
         this._emitDust(this.player.worldX - 24 * this.player.facing, DISPLAY.GROUND_Y, 2);
       }
-      if (this.showtimeActive) {
-        this.trailTimer -= dt;
-        if (this.trailTimer <= 0) {
-          this.trailTimer = 0.045;
-          this.afterimages.push({
-            worldX: this.player.worldX,
-            y: this.player.y,
-            facing: this.player.facing,
-            spinAngle: 0,
-            life: 0.2,
-            maxLife: 0.2,
-            rainbow: true,
-          });
-        }
+    } else if (this.player.grounded) {
+      this.player.runFrame = 0;
+    }
+  }
+
+  /**
+   * knowledge/animation_rules.md 수치에 따라 scaleX, scaleY, tiltRad를 정확히 산출합니다.
+   */
+  _updatePlayerAnimation(dt) {
+    const p = this.player;
+
+    if (!p.grounded) {
+      if (p.takeoffTimer > 0) {
+        // 점프 이륙 스트레치 (0.10s: scaleX 0.90, scaleY 1.14, 기울기 -8°)
+        p.takeoffTimer = Math.max(0, p.takeoffTimer - dt);
+        p.scaleX = ANIMATION_RULES.TAKEOFF_SCALE_X;
+        p.scaleY = ANIMATION_RULES.TAKEOFF_SCALE_Y;
+        p.tiltRad = ANIMATION_RULES.TAKEOFF_TILT_DEG * DEG_TO_RAD;
+      } else if (Math.abs(p.vy) <= ANIMATION_RULES.APEX_VY_THRESHOLD) {
+        // 체공 정점 (Apex: scaleX 1.02, scaleY 0.98, 기울기 0°)
+        p.scaleX = ANIMATION_RULES.APEX_SCALE_X;
+        p.scaleY = ANIMATION_RULES.APEX_SCALE_Y;
+        p.tiltRad = 0;
+      } else if (p.vy < 0) {
+        // 상승 구간: 이륙 스트레치에서 정점으로 자연 보간
+        const t = clamp(1 - Math.abs(p.vy) / Math.abs(PHYSICS.JUMP_VELOCITY), 0, 1);
+        p.scaleX = lerp(ANIMATION_RULES.TAKEOFF_SCALE_X, ANIMATION_RULES.APEX_SCALE_X, t);
+        p.scaleY = lerp(ANIMATION_RULES.TAKEOFF_SCALE_Y, ANIMATION_RULES.APEX_SCALE_Y, t);
+        p.tiltRad = lerp(ANIMATION_RULES.TAKEOFF_TILT_DEG, 0, t) * DEG_TO_RAD;
+      } else {
+        // 하강 구간: 미세한 하강 스트레치와 앞쪽 기울기
+        const t = clamp(p.vy / 650, 0, 1);
+        p.scaleX = lerp(ANIMATION_RULES.APEX_SCALE_X, 0.96, t);
+        p.scaleY = lerp(ANIMATION_RULES.APEX_SCALE_Y, 1.05, t);
+        p.tiltRad = lerp(0, 5, t) * DEG_TO_RAD;
       }
+      return;
+    }
+
+    // 착지 스쿼시 (0.12s: scaleX 1.18, scaleY 0.84) → 0.10s 탄성 복귀
+    if (p.landSquashTimer > 0) {
+      p.landSquashTimer = Math.max(0, p.landSquashTimer - dt);
+      p.scaleX = ANIMATION_RULES.LAND_SCALE_X;
+      p.scaleY = ANIMATION_RULES.LAND_SCALE_Y;
+      p.tiltRad = 0;
+      return;
+    }
+
+    if (p.landRecoverTimer > 0) {
+      p.landRecoverTimer = Math.max(0, p.landRecoverTimer - dt);
+      const t = 1 - p.landRecoverTimer / ANIMATION_RULES.LAND_RECOVER_SEC;
+      // 약간의 탄성 복귀 커브 (ease-out)
+      const ease = 1 - (1 - t) * (1 - t);
+      p.scaleX = lerp(ANIMATION_RULES.LAND_SCALE_X, 1, ease);
+      p.scaleY = lerp(ANIMATION_RULES.LAND_SCALE_Y, 1, ease);
+      p.tiltRad = 0;
+      return;
+    }
+
+    // 지상 달리기 / 대기
+    p.scaleX = 1;
+    p.scaleY = 1;
+    if (Math.abs(p.vx) > 10) {
+      const phase = (p.runTimer / ANIMATION_RULES.RUN_CYCLE_SEC) * Math.PI * 2;
+      p.tiltRad = Math.sin(phase) * ANIMATION_RULES.RUN_TILT_DEG * DEG_TO_RAD;
+    } else {
+      p.tiltRad = 0;
     }
   }
 
@@ -568,7 +570,6 @@ export class Stage1Lion extends BaseStage {
         const pts = SCORES.STAR_BASE + Math.min(this.combo, 10) * SCORES.STAR_COMBO_STEP;
         context.addScore(pts, 'star');
         context.audio?.playStarPickup(this.combo - 1);
-        this._addShowtimeGauge(GAMEPLAY.SHOWTIME_STAR_GAIN, context);
         this._emitSparkles(s.worldX, s.y, 7);
         this._spawnRingWave(s.worldX, s.y, '#FFE57F', 28);
         this._spawnPopup(
@@ -615,7 +616,7 @@ export class Stage1Lion extends BaseStage {
         }
       }
 
-      // 소형 불고리 중앙 황금 별 보너스 수집
+      // 작은 불고리 중앙 황금 별 보너스 수집
       if (ring.hasCenterStar && !ring.centerStarCollected) {
         const starY = this._getHoopHoleCenterY(ring);
         const r = STAGE1.STAR_PICKUP_RADIUS + 6;
@@ -629,24 +630,16 @@ export class Stage1Lion extends BaseStage {
 
           context.addScore(500, 'ring_star');
           context.audio?.playStarPickup(this.combo);
-          this._addShowtimeGauge(GAMEPLAY.SHOWTIME_STAR_GAIN + 6, context);
           this._emitSparkles(ring.worldX, starY, 14);
           this._spawnRingWave(ring.worldX, starY, '#FFE074', 44);
           this._spawnPopup(ring.worldX, starY - 28, '황금 별! +500', '#FFE074', 19);
         }
       }
 
-      // 위/아래 불꽃 테두리 충돌 판정
-      const { topRim, bottomRim } = this._getRingRimHitboxes(ring);
-      const hitRim = rectsOverlap(playerHitbox, topRim) || rectsOverlap(playerHitbox, bottomRim);
-
-      if (hitRim) {
-        if (this.showtimeActive) {
-          // 쇼타임 피버 무적 돌파! 불고리를 시원하게 날려버림
-          this._smashObstacle('hoop', ring.worldX, DISPLAY.GROUND_Y - ring.size * 0.5, ring.size, context);
-          this.rings.splice(i, 1);
-          continue;
-        } else if (this.player.invulnTimer <= 0) {
+      // 위/아래 불꽃 테두리 피격 판정
+      if (this.player.invulnTimer <= 0) {
+        const { topRim, bottomRim } = this._getRingRimHitboxes(ring);
+        if (rectsOverlap(playerHitbox, topRim) || rectsOverlap(playerHitbox, bottomRim)) {
           this._triggerHit('앗 뜨거!', context);
           return;
         }
@@ -662,19 +655,29 @@ export class Stage1Lion extends BaseStage {
           const isPerfect = ring.bestCenterOffset <= GAMEPLAY.PERFECT_CENTER_TOLERANCE;
           if (isPerfect) {
             this.stats.perfectPasses += 1;
-            const pts = (ring.isSmall ? SCORES.SMALL_RING_PASS : SCORES.LARGE_RING_PASS) + SCORES.PERFECT_RING_BONUS;
+            const pts =
+              (ring.isSmall ? SCORES.SMALL_RING_PASS : SCORES.LARGE_RING_PASS) +
+              SCORES.PERFECT_RING_BONUS;
             context.addScore(pts, 'perfect_ring');
             context.audio?.playPerfectPass();
-            this._addShowtimeGauge(GAMEPLAY.SHOWTIME_PERFECT_GAIN, context);
-            this.hitstopTimer = GAMEPLAY.PERFECT_HITSTOP_SEC;
-            this.cameraZoom = 1.055;
-            this._spawnRingWave(this.player.worldX, this.player.y - 54, '#FF9EC7', 64);
+            this.hitstopTimer = ANIMATION_RULES.PERFECT_HITSTOP_SEC;
+            this._triggerScreenShake(
+              ANIMATION_RULES.PERFECT_SHAKE_PX,
+              ANIMATION_RULES.PERFECT_SHAKE_SEC
+            );
+            this.cameraZoom = 1.045;
+            this._spawnRingWave(this.player.worldX, this.player.y - 54, '#FF9EC7', 60);
             this._emitSparkles(this.player.worldX, this.player.y - 54, 16);
-            this._spawnPopup(this.player.worldX, this.player.y - 122, `완벽해요! +${pts}`, '#FFE074', 22);
+            this._spawnPopup(
+              this.player.worldX,
+              this.player.y - 122,
+              `완벽해요! +${pts}`,
+              '#FFE074',
+              22
+            );
           } else {
             const pts = ring.isSmall ? SCORES.SMALL_RING_PASS : SCORES.LARGE_RING_PASS;
             context.addScore(pts, ring.isSmall ? 'small_ring' : 'large_ring');
-            this._addShowtimeGauge(GAMEPLAY.SHOWTIME_HOOP_GAIN, context);
             this._emitSparkles(this.player.worldX, this.player.y - 54, 8);
             this._spawnPopup(this.player.worldX, this.player.y - 110, `+${pts}`, '#FFF6D6', 18);
           }
@@ -689,7 +692,7 @@ export class Stage1Lion extends BaseStage {
     let spawnX = this.cameraX + DISPLAY.WIDTH + 110;
 
     for (const pot of this.firePots) {
-      if (!pot.smashed && Math.abs(spawnX - pot.worldX) < DIFFICULTY.MIN_RING_CLEARANCE_X) {
+      if (Math.abs(spawnX - pot.worldX) < DIFFICULTY.MIN_RING_CLEARANCE_X) {
         spawnX = pot.worldX + DIFFICULTY.MIN_RING_CLEARANCE_X;
       }
     }
@@ -713,20 +716,15 @@ export class Stage1Lion extends BaseStage {
     const playerHitbox = this.getPlayerHitbox();
 
     for (const pot of this.firePots) {
-      if (pot.smashed) continue;
       if (Math.abs(pot.worldX - this.player.worldX) > 150) continue;
 
       if (!this.player.grounded && Math.abs(this.player.worldX - pot.worldX) < 42) {
         pot.airbornePass = true;
       }
 
-      const potHitbox = this._getFirePotHitbox(pot);
-      if (rectsOverlap(playerHitbox, potHitbox)) {
-        if (this.showtimeActive) {
-          pot.smashed = true;
-          this._smashObstacle('pot', pot.worldX, DISPLAY.GROUND_Y - 40, STAGE1.FIRE_POT_DRAW_SIZE, context);
-          continue;
-        } else if (this.player.invulnTimer <= 0) {
+      if (this.player.invulnTimer <= 0) {
+        const potHitbox = this._getFirePotHitbox(pot);
+        if (rectsOverlap(playerHitbox, potHitbox)) {
           this._triggerHit('앗 뜨거!', context);
           return;
         }
@@ -736,69 +734,9 @@ export class Stage1Lion extends BaseStage {
         pot.scored = true;
         this.stats.firePotsCleared += 1;
         context.addScore(SCORES.FIRE_POT_JUMP, 'fire_pot');
-        this._addShowtimeGauge(8, context);
         this._emitSparkles(pot.worldX, DISPLAY.GROUND_Y - 66, 7);
         this._spawnPopup(pot.worldX, DISPLAY.GROUND_Y - 94, `+${SCORES.FIRE_POT_JUMP}`, '#FFF6D6', 18);
       }
-    }
-  }
-
-  _smashObstacle(kind, worldX, y, size, context) {
-    this.stats.obstaclesSmashed += 1;
-    context.addScore(SCORES.SHOWTIME_SMASH, 'showtime_smash');
-    context.audio?.playObstacleSmash();
-    this.cameraZoom = 1.045;
-    this.screenShake = 5;
-
-    this.flyingDebris.push({
-      kind,
-      worldX,
-      y,
-      vx: 420,
-      vy: -360,
-      rot: 0,
-      vRot: 11,
-      size,
-      life: 0.9,
-      maxLife: 0.9,
-    });
-    this._emitSparkles(worldX, y, 16);
-    this._spawnRingWave(worldX, y, '#89E3C6', 58);
-    this._spawnPopup(worldX, y - 48, `시원하게 돌파! +${SCORES.SHOWTIME_SMASH}`, '#99F6E4', 20);
-  }
-
-  _addShowtimeGauge(amount, context) {
-    if (this.showtimeActive) return;
-    this.showtimeGauge = Math.min(GAMEPLAY.SHOWTIME_MAX_GAUGE, this.showtimeGauge + amount);
-    if (this.showtimeGauge >= GAMEPLAY.SHOWTIME_MAX_GAUGE) {
-      this.triggerShowtime(context);
-    }
-  }
-
-  triggerShowtime(context) {
-    if (this.showtimeActive) return;
-    this.showtimeActive = true;
-    this.showtimeTimer = GAMEPLAY.SHOWTIME_DURATION_SEC;
-    this.showtimeGauge = GAMEPLAY.SHOWTIME_MAX_GAUGE;
-    this.stats.showtimesTriggered += 1;
-    this.cameraZoom = 1.07;
-    this.screenShake = 6;
-
-    context?.audio?.playShowtimeStart();
-    context?.audio?.setFeverMode(true);
-    this._spawnRingWave(this.player.worldX, this.player.y - 54, '#FFE074', 96);
-    this._emitSparkles(this.player.worldX, this.player.y - 54, 22);
-    this._spawnPopup(this.player.worldX, this.player.y - 134, '쇼타임 발동!', '#FFE074', 25);
-  }
-
-  _endShowtime(context, grantGraceInvuln) {
-    if (!this.showtimeActive) return;
-    this.showtimeActive = false;
-    this.showtimeTimer = 0;
-    this.showtimeGauge = 0;
-    context?.audio?.setFeverMode(false);
-    if (grantGraceInvuln) {
-      this.player.invulnTimer = Math.max(this.player.invulnTimer, 0.9);
     }
   }
 
@@ -807,13 +745,13 @@ export class Stage1Lion extends BaseStage {
     this.phaseTimer = GAMEPLAY.HIT_FREEZE_SEC;
     this.player.vx = 0;
     this.player.vy = 0;
-    this.player.squashX = 1.16;
-    this.player.squashY = 0.86;
-    this.player.spinTimer = 0;
-    this.player.spinAngle = 0;
+    this.player.scaleX = ANIMATION_RULES.LAND_SCALE_X;
+    this.player.scaleY = ANIMATION_RULES.LAND_SCALE_Y;
+    this.player.tiltRad = -0.12;
     this.combo = 0;
     this.comboTimer = 0;
-    this.screenShake = 7;
+    this.hitstopTimer = ANIMATION_RULES.HIT_HITSTOP_SEC;
+    this._triggerScreenShake(ANIMATION_RULES.HIT_SHAKE_PX, ANIMATION_RULES.HIT_SHAKE_SEC);
     this.stats.hitsTaken += 1;
 
     context.audio?.playHit();
@@ -821,7 +759,7 @@ export class Stage1Lion extends BaseStage {
     this._spawnPopup(this.player.worldX, this.player.y - 118, label, '#FF868C', 21);
   }
 
-  _respawnAtCheckpoint(input, context) {
+  _respawnAtCheckpoint(input) {
     const currentMeters = this.getDistanceMeters();
     const checkpointMeters =
       Math.floor(currentMeters / STAGE1.MARKER_STEP_METERS) * STAGE1.MARKER_STEP_METERS;
@@ -834,18 +772,18 @@ export class Stage1Lion extends BaseStage {
     this.player.grounded = true;
     this.player.facing = 1;
     this.player.invulnTimer = GAMEPLAY.INVULNERABLE_SEC;
-    this.player.squashX = 1;
-    this.player.squashY = 1;
-    this.player.airTrickUsed = false;
-    this.player.spinTimer = 0;
-    this.player.spinAngle = 0;
+    this.player.takeoffTimer = 0;
+    this.player.landSquashTimer = 0;
+    this.player.landRecoverTimer = 0;
+    this.player.scaleX = 1;
+    this.player.scaleY = 1;
+    this.player.tiltRad = 0;
 
     if (this.bonus <= 0) {
       this.bonus = GAMEPLAY.INITIAL_BONUS;
       this.bonusTickAccum = 0;
     }
 
-    this._endShowtime(context, false);
     this.rings = this.rings.filter((r) => r.worldX > this.player.worldX + 440);
     this.ringSpawnTimer = Math.max(this.ringSpawnTimer, 1.5);
 
@@ -886,7 +824,7 @@ export class Stage1Lion extends BaseStage {
         radius: 5 + (i % 3) * 1.8,
         life: 0.48 + (i % 3) * 0.1,
         maxLife: 0.68,
-        color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+        color: SPARKLE_COLORS[i % SPARKLE_COLORS.length],
         angle: i * 0.5,
         vAngle: (i % 2 === 0 ? 1 : -1) * 6,
       });
@@ -918,7 +856,6 @@ export class Stage1Lion extends BaseStage {
     }
 
     for (const pot of this.firePots) {
-      if (pot.smashed) continue;
       const sx = pot.worldX - this.cameraX;
       if (sx < -40 || sx > DISPLAY.WIDTH + 40) continue;
       this._pushParticle({
@@ -936,14 +873,14 @@ export class Stage1Lion extends BaseStage {
   }
 
   _pushParticle(p) {
-    if (this.particles.length >= 130) {
+    if (this.particles.length >= 120) {
       this.particles.shift();
     }
     this.particles.push(p);
   }
 
   _spawnRingWave(worldX, y, color, maxRadius) {
-    this.ringsWaves.push({
+    this.ringWaves.push({
       worldX,
       y,
       color,
@@ -988,11 +925,11 @@ export class Stage1Lion extends BaseStage {
   }
 
   _updateRingWaves(dt) {
-    for (let i = this.ringsWaves.length - 1; i >= 0; i -= 1) {
-      const w = this.ringsWaves[i];
+    for (let i = this.ringWaves.length - 1; i >= 0; i -= 1) {
+      const w = this.ringWaves[i];
       w.life -= dt;
       if (w.life <= 0) {
-        this.ringsWaves.splice(i, 1);
+        this.ringWaves.splice(i, 1);
         continue;
       }
       const progress = 1 - w.life / w.maxLife;
@@ -1009,21 +946,6 @@ export class Stage1Lion extends BaseStage {
     }
   }
 
-  _updateFlyingDebris(dt) {
-    for (let i = this.flyingDebris.length - 1; i >= 0; i -= 1) {
-      const d = this.flyingDebris[i];
-      d.life -= dt;
-      if (d.life <= 0) {
-        this.flyingDebris.splice(i, 1);
-        continue;
-      }
-      d.worldX += d.vx * dt;
-      d.y += d.vy * dt;
-      d.vy += 900 * dt;
-      d.rot += d.vRot * dt;
-    }
-  }
-
   _updatePopups(dt) {
     for (let i = this.popups.length - 1; i >= 0; i -= 1) {
       const p = this.popups[i];
@@ -1035,12 +957,11 @@ export class Stage1Lion extends BaseStage {
     }
   }
 
-  _updateAmbientConfetti(dt, feverBoost) {
-    const mult = feverBoost ? 2.4 : 1;
+  _updateAmbientConfetti(dt) {
     for (const c of this.confetti) {
-      c.x += c.vx * dt * mult;
-      c.y += c.vy * dt * mult;
-      c.rot += c.vRot * dt * mult;
+      c.x += c.vx * dt;
+      c.y += c.vy * dt;
+      c.rot += c.vRot * dt;
       if (c.x < -16) c.x = DISPLAY.WIDTH + 16;
       if (c.y > DISPLAY.GROUND_Y + 12) {
         c.y = -12;
@@ -1049,7 +970,7 @@ export class Stage1Lion extends BaseStage {
     }
   }
 
-  // --- 히트박스 (시각적 외곽선보다 18% 안쪽 관대한 판정) ---
+  // --- 히트박스 (시각적 외곽선 대비 18% 축소) ---
 
   getPlayerHitbox() {
     const visualX = this.player.worldX - STAGE1.PLAYER_HIT_WIDTH * 0.5;
@@ -1065,7 +986,7 @@ export class Stage1Lion extends BaseStage {
 
   _getHoopTopY(ring) {
     const assets = getLoadedAssets();
-    const footRatio = assets?.obstacleHoop?.bounds?.footRatio ?? 0.966;
+    const footRatio = assets?.obstacleHoop?.bounds?.footRatio ?? 0.967;
     return DISPLAY.GROUND_Y - ring.size * footRatio;
   }
 
@@ -1109,13 +1030,10 @@ export class Stage1Lion extends BaseStage {
       progressRatio: clamp(this.getDistanceMeters() / STAGE1.TOTAL_METERS, 0, 1),
       totalMeters: STAGE1.TOTAL_METERS,
       bonus: this.bonus,
-      combo: this.combo,
-      showtimeGauge: Math.round(this.showtimeGauge),
-      showtimeActive: this.showtimeActive,
     };
   }
 
-  // --- v3.0 실사급 일러스트 PNG 렌더링 ---
+  // --- 3단 패럴랙스 + 2프레임 달리기 + 입체 불고리 렌더링 ---
 
   render(ctx, _alpha, options = {}) {
     const isTitleDemo = Boolean(options.isTitleDemo);
@@ -1124,26 +1042,24 @@ export class Stage1Lion extends BaseStage {
 
     ctx.save();
 
-    // 카메라 줌 펀치 & 피격/돌파 미세 쉐이크
-    if (this.cameraZoom !== 1 || this.screenShake > 0) {
-      const shakeX = this.screenShake > 0 ? Math.sin(this.time * 75) * this.screenShake : 0;
-      const shakeY = this.screenShake > 0 ? Math.cos(this.time * 68) * this.screenShake * 0.6 : 0;
+    // 카메라 줌 펀치 & 감쇠 화면 흔들림 (완벽 통과 3px/0.12s, 피격 9px/0.24s)
+    if (this.cameraZoom !== 1 || this.shakeTimer > 0) {
+      const shakeFactor = this.shakeDuration > 0 ? this.shakeTimer / this.shakeDuration : 0;
+      const amp = this.shakeAmp * shakeFactor;
+      const shakeX = amp > 0 ? Math.sin(this.time * 85) * amp : 0;
+      const shakeY = amp > 0 ? Math.cos(this.time * 74) * amp * 0.7 : 0;
       ctx.translate(DISPLAY.WIDTH * 0.5 + shakeX, DISPLAY.HEIGHT * 0.5 + shakeY);
       ctx.scale(this.cameraZoom, this.cameraZoom);
       ctx.translate(-DISPLAY.WIDTH * 0.5, -DISPLAY.HEIGHT * 0.5);
     }
 
-    // 1. 심리스 미러링 bg_stage1.png 패럴랙스 배경 + 햇살 + 속도선
-    this._renderParallaxBackground(ctx, assets, activeCamX);
+    // 1. 3단 패럴랙스 배경 스크롤: 원경(0.15x) → 중경(0.45x) → 근경(1.0x)
+    this._renderParallaxLayers(ctx, assets, activeCamX);
 
-    // 2. 쇼타임 무지개 스포트라이트 & 떠다니는 종이꽃가루
-    if (this.showtimeActive) {
-      this._renderShowtimeSpotlights(ctx);
-    }
+    // 2. 떠다니는 종이꽃가루
     this._renderAmbientConfetti(ctx);
 
     if (isTitleDemo) {
-      // 타이틀 배경에서 달리는 생동감 있는 광대와 사자 데모
       this._renderParticles(ctx, activeCamX);
       this._renderPlayerSprite(ctx, assets, activeCamX + 240, DISPLAY.GROUND_Y, true);
       ctx.restore();
@@ -1164,50 +1080,34 @@ export class Stage1Lion extends BaseStage {
       this._renderHoopLayer(ctx, assets, ring, activeCamX, 'back');
     }
 
-    // 7. 점프/쇼타임 잔상 & 광대+사자 스프라이트 (player_run.png / player_jump.png)
+    // 7. 점프 잔상 & 2프레임 달리기/점프 광대+사자 스프라이트
     this._renderAfterimages(ctx, assets, activeCamX);
     this._renderPlayerSprite(ctx, assets, this.player.worldX, this.player.y, false);
 
-    // 8. 입체 불고리 앞고리 레이어 (obstacle_hoop.png 오른쪽 절반 — 사자 위로 겹침)
+    // 8. 입체 불고리 앞고리 레이어 (obstacle_hoop.png 오른쪽 절반)
     for (const ring of this.rings) {
       this._renderHoopLayer(ctx, assets, ring, activeCamX, 'front');
     }
 
-    // 9. 쇼타임 돌파 날아가는 장애물 & 파티클 & 별빛 링 파동
-    this._renderFlyingDebris(ctx, assets, activeCamX);
+    // 9. 파티클 & 별빛 링 파동
     this._renderRingWaves(ctx, activeCamX);
     this._renderParticles(ctx, activeCamX);
 
-    // 10. 근경 하단 10m 단위 나무·파스텔 거리 표지판 (트랙 방해 없이 깔끔히 배치)
+    // 10. 근경 하단 10m 단위 나무·파스텔 거리 표지판
     this._renderDistanceMarkers(ctx, activeCamX);
 
-    // 11. 한국어 플로팅 점수/연출 팝업
+    // 11. 한국어 플로팅 점수/피드백 팝업
     this._renderPopups(ctx, activeCamX);
 
     ctx.restore();
-
-    // 12. 쇼타임 피버 화면 가장자리 무지개 빛 테두리
-    if (this.showtimeActive) {
-      this._renderShowtimeFrameGlow(ctx);
-    }
   }
 
-  _renderParallaxBackground(ctx, assets, camX) {
-    const bg = assets?.bgStage1?.canvas;
-    if (!bg) {
-      const grad = ctx.createLinearGradient(0, 0, 0, DISPLAY.HEIGHT);
-      grad.addColorStop(0, '#BFE7FF');
-      grad.addColorStop(1, '#FFF0D6');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, DISPLAY.WIDTH, DISPLAY.HEIGHT);
-      return;
-    }
-
+  _drawSeamlessLayer(ctx, canvasImg, scrollX, yOffset = 0) {
+    if (!canvasImg) return;
     const tileW = DISPLAY.WIDTH;
     const tileH = DISPLAY.HEIGHT;
-    const scroll = camX * 0.44;
-    const baseTile = Math.floor(scroll / tileW);
-    const offsetX = -(scroll - baseTile * tileW);
+    const baseTile = Math.floor(scrollX / tileW);
+    const offsetX = -(scrollX - baseTile * tileW);
 
     for (let i = -1; i <= 2; i += 1) {
       const tileIdx = baseTile + i;
@@ -1217,42 +1117,46 @@ export class Stage1Lion extends BaseStage {
       const mirrored = Math.abs(tileIdx) % 2 === 1;
       ctx.save();
       if (mirrored) {
-        ctx.translate(drawX + tileW, 0);
+        ctx.translate(drawX + tileW, yOffset);
         ctx.scale(-1, 1);
-        ctx.drawImage(bg, 0, 0, tileW + 1, tileH);
+        ctx.drawImage(canvasImg, 0, 0, tileW + 1, tileH);
       } else {
-        ctx.drawImage(bg, drawX, 0, tileW + 1, tileH);
+        ctx.drawImage(canvasImg, drawX, yOffset, tileW + 1, tileH);
       }
       ctx.restore();
     }
+  }
 
-    // 원경 따뜻한 햇살 빛줄기 레이어
+  _renderParallaxLayers(ctx, assets, camX) {
+    // 레이어 1: 원경 하늘·구름 (0.15x)
+    if (assets?.bgSky?.canvas) {
+      this._drawSeamlessLayer(ctx, assets.bgSky.canvas, camX * ANIMATION_RULES.PARALLAX_SKY, 0);
+    } else {
+      const grad = ctx.createLinearGradient(0, 0, 0, DISPLAY.HEIGHT);
+      grad.addColorStop(0, '#BFE7FF');
+      grad.addColorStop(1, '#FFF0D6');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, DISPLAY.WIDTH, DISPLAY.HEIGHT);
+    }
+
+    // 원경 따뜻한 햇살 빛줄기
     ctx.save();
-    const beamAlpha = this.showtimeActive ? 0.22 : 0.14;
     const swayA = Math.sin(this.time * 0.55) * 48;
     const swayB = Math.cos(this.time * 0.42) * 56;
-    ctx.fillStyle = `rgba(255, 250, 224, ${beamAlpha})`;
+    ctx.fillStyle = 'rgba(255, 250, 224, 0.14)';
     this._drawBeam(ctx, 210, 0, 290 + swayA, DISPLAY.GROUND_Y, 130);
     this._drawBeam(ctx, 730, 0, 640 + swayB, DISPLAY.GROUND_Y, 145);
     ctx.restore();
 
-    // 모래 바닥 1.0x 속도선 & 트랙 리듬 마커
-    const speedLineStep = 86;
-    const firstLine = Math.floor(camX / speedLineStep) * speedLineStep;
-    ctx.save();
-    ctx.fillStyle = this.showtimeActive
-      ? 'rgba(255, 248, 186, 0.48)'
-      : 'rgba(180, 128, 72, 0.24)';
-    for (let wx = firstLine; wx <= camX + DISPLAY.WIDTH + speedLineStep; wx += speedLineStep) {
-      const sx = wx - camX;
-      ctx.beginPath();
-      ctx.roundRect(sx, DISPLAY.GROUND_Y - 12, this.showtimeActive ? 42 : 24, 3.5, 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.roundRect(sx + 38, DISPLAY.GROUND_Y + 8, this.showtimeActive ? 34 : 18, 3, 2);
-      ctx.fill();
+    // 레이어 2: 중경 서커스 천막·관중석 (0.45x, 지평선 높이에 맞춰 바닥과 자연스럽게 겹침)
+    if (assets?.bgMid?.canvas) {
+      this._drawSeamlessLayer(ctx, assets.bgMid.canvas, camX * ANIMATION_RULES.PARALLAX_MID, -6);
     }
-    ctx.restore();
+
+    // 레이어 3: 근경 장식 펜스·모래 트랙 (1.0x, 캐릭터와 1:1 동기화)
+    if (assets?.bgGround?.canvas) {
+      this._drawSeamlessLayer(ctx, assets.bgGround.canvas, camX * ANIMATION_RULES.PARALLAX_GROUND, 0);
+    }
   }
 
   _drawBeam(ctx, topX, topY, bottomX, bottomY, spread) {
@@ -1265,32 +1169,6 @@ export class Stage1Lion extends BaseStage {
     ctx.fill();
   }
 
-  _renderShowtimeSpotlights(ctx) {
-    ctx.save();
-    const hues = ['rgba(255, 145, 175, 0.18)', 'rgba(145, 232, 206, 0.18)', 'rgba(255, 226, 120, 0.18)'];
-    for (let i = 0; i < 3; i += 1) {
-      const topX = 160 + i * 320;
-      const sway = Math.sin(this.time * 2.6 + i * 2.1) * 140;
-      ctx.fillStyle = hues[i];
-      this._drawBeam(ctx, topX, 0, topX + sway, DISPLAY.GROUND_Y + 20, 150);
-    }
-    ctx.restore();
-  }
-
-  _renderShowtimeFrameGlow(ctx) {
-    ctx.save();
-    const pulse = 0.55 + 0.35 * Math.sin(this.time * 12);
-    const grad = ctx.createLinearGradient(0, 0, DISPLAY.WIDTH, DISPLAY.HEIGHT);
-    grad.addColorStop(0, `rgba(255, 140, 165, ${pulse.toFixed(2)})`);
-    grad.addColorStop(0.33, `rgba(255, 224, 116, ${pulse.toFixed(2)})`);
-    grad.addColorStop(0.66, `rgba(137, 227, 198, ${pulse.toFixed(2)})`);
-    grad.addColorStop(1, `rgba(143, 208, 255, ${pulse.toFixed(2)})`);
-    ctx.strokeStyle = grad;
-    ctx.lineWidth = 12;
-    ctx.strokeRect(6, 6, DISPLAY.WIDTH - 12, DISPLAY.HEIGHT - 12);
-    ctx.restore();
-  }
-
   _renderAmbientConfetti(ctx) {
     ctx.save();
     for (const c of this.confetti) {
@@ -1298,7 +1176,7 @@ export class Stage1Lion extends BaseStage {
       ctx.translate(c.x, c.y);
       ctx.rotate(c.rot);
       ctx.fillStyle = c.color;
-      ctx.globalAlpha = this.showtimeActive ? 0.92 : 0.55;
+      ctx.globalAlpha = 0.52;
       ctx.fillRect(-c.size * 0.5, -c.size * 0.3, c.size, c.size * 0.6);
       ctx.restore();
     }
@@ -1315,9 +1193,11 @@ export class Stage1Lion extends BaseStage {
     const isHit = !isTitleDemo && this.phase === 'hit';
     const isRunning = isTitleDemo || (this.player.grounded && Math.abs(this.player.vx) > 10 && !isHit);
 
-    const sprite = isAirborne ? assets?.playerJump : assets?.playerRun;
+    // 2프레임 달리기 교차 (player_run.png ↔ player_run_2.png) / 점프(player_jump.png)
+    const runSprite = this.player.runFrame === 1 ? assets?.playerRun2 : assets?.playerRun1;
+    const sprite = isAirborne ? assets?.playerJump : runSprite || assets?.playerRun1;
     const drawSize = STAGE1.PLAYER_DRAW_SIZE;
-    const footRatio = sprite?.bounds?.footRatio ?? 0.925;
+    const footRatio = sprite?.bounds?.footRatio ?? 0.92;
 
     // 바닥 접지 그림자
     const heightAbove = Math.max(0, DISPLAY.GROUND_Y - y);
@@ -1327,51 +1207,24 @@ export class Stage1Lion extends BaseStage {
     ctx.beginPath();
     ctx.ellipse(sx, DISPLAY.GROUND_Y + 4, 44 * shadowScale, 9.5 * shadowScale, 0, 0, Math.PI * 2);
     ctx.fill();
-
-    // 쇼타임 무적 황금 후광
-    if (this.showtimeActive && !isTitleDemo) {
-      const auraGrad = ctx.createRadialGradient(sx, y - 56, 10, sx, y - 56, 78);
-      auraGrad.addColorStop(0, 'rgba(255, 240, 140, 0.55)');
-      auraGrad.addColorStop(0.6, 'rgba(255, 168, 204, 0.25)');
-      auraGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-      ctx.fillStyle = auraGrad;
-      ctx.beginPath();
-      ctx.arc(sx, y - 56, 78, 0, Math.PI * 2);
-      ctx.fill();
-    }
     ctx.restore();
 
-    // 달리기 경쾌한 바운스 + 스쿼시 앤 스트레치 + 기울기
-    const runBounce = isRunning ? -Math.abs(Math.sin(this.player.runCycle)) * 7.5 : 0;
-    const idleBreath = !isRunning && !isAirborne && !isHit ? Math.sin(this.time * 3.8) * 0.025 : 0;
-    const runPulse = isRunning ? Math.sin(this.player.runCycle * 2) * 0.045 : 0;
+    // 달리기 바운스: 주기 0.28s, 상하 진폭 6px
+    const runPhase = (this.player.runTimer / ANIMATION_RULES.RUN_CYCLE_SEC) * Math.PI * 2;
+    const runBounce = isRunning
+      ? -Math.abs(Math.sin(runPhase)) * ANIMATION_RULES.RUN_BOUNCE_PX
+      : 0;
 
-    const scaleX = this.player.squashX * (1 + runPulse - idleBreath);
-    const scaleY = this.player.squashY * (1 - runPulse + idleBreath);
-
-    let tilt = 0;
-    if (isAirborne) {
-      tilt = clamp(this.player.vy * 0.00032, -0.22, 0.16);
-    } else if (isRunning) {
-      tilt = Math.cos(this.player.runCycle) * 0.055;
-    } else if (isHit) {
-      tilt = -0.14;
-    }
-
+    const tiltRad = isTitleDemo
+      ? Math.sin(runPhase) * ANIMATION_RULES.RUN_TILT_DEG * DEG_TO_RAD
+      : this.player.tiltRad;
+    const scaleX = isTitleDemo ? 1 : this.player.scaleX;
+    const scaleY = isTitleDemo ? 1 : this.player.scaleY;
     const shakeX = isHit ? Math.sin(this.time * 48) * 4 : 0;
 
     ctx.save();
     ctx.translate(sx + shakeX, y + runBounce);
-
-    // 공중 묘기 360도 회전은 캐릭터 중앙 축 기준
-    if (this.player.spinAngle > 0 && !isTitleDemo) {
-      const pivotY = -drawSize * 0.45;
-      ctx.translate(0, pivotY);
-      ctx.rotate(this.player.spinAngle * this.player.facing);
-      ctx.translate(0, -pivotY);
-    }
-
-    ctx.rotate(tilt * this.player.facing);
+    ctx.rotate(tiltRad * this.player.facing);
     ctx.scale(this.player.facing * scaleX, scaleY);
 
     if (sprite?.canvas) {
@@ -1383,25 +1236,19 @@ export class Stage1Lion extends BaseStage {
   }
 
   _renderAfterimages(ctx, assets, camX) {
-    const sprite = assets?.playerJump || assets?.playerRun;
+    const sprite = assets?.playerJump || assets?.playerRun1;
     if (!sprite?.canvas || this.afterimages.length === 0) return;
 
     const drawSize = STAGE1.PLAYER_DRAW_SIZE;
-    const footRatio = sprite.bounds?.footRatio ?? 0.925;
+    const footRatio = sprite.bounds?.footRatio ?? 0.92;
 
     ctx.save();
     for (const img of this.afterimages) {
       const sx = img.worldX - camX;
       const ratio = img.life / img.maxLife;
       ctx.save();
-      ctx.globalAlpha = ratio * (img.rainbow ? 0.34 : 0.22);
+      ctx.globalAlpha = ratio * 0.2;
       ctx.translate(sx, img.y);
-      if (img.spinAngle > 0) {
-        const pivotY = -drawSize * 0.45;
-        ctx.translate(0, pivotY);
-        ctx.rotate(img.spinAngle * img.facing);
-        ctx.translate(0, -pivotY);
-      }
       ctx.scale(img.facing, 1);
       ctx.drawImage(sprite.canvas, -drawSize * 0.5, -drawSize * footRatio, drawSize, drawSize);
       ctx.restore();
@@ -1421,13 +1268,11 @@ export class Stage1Lion extends BaseStage {
     ctx.save();
 
     if (layer === 'back') {
-      // 바닥 그림자
       ctx.fillStyle = 'rgba(92, 58, 40, 0.24)';
       ctx.beginPath();
       ctx.ellipse(sx, DISPLAY.GROUND_Y + 4, size * 0.22, 8, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // 따뜻한 불꽃 발광 글로우
       const holeY = this._getHoopHoleCenterY(ring);
       const pulse = 1 + Math.sin(this.time * 11 + ring.worldX * 0.02) * 0.06;
       const glow = ctx.createRadialGradient(sx, holeY, size * 0.22, sx, holeY, size * 0.54 * pulse);
@@ -1439,13 +1284,11 @@ export class Stage1Lion extends BaseStage {
       ctx.arc(sx, holeY, size * 0.54 * pulse, 0, Math.PI * 2);
       ctx.fill();
 
-      // 뒷고리 (왼쪽 절반)
       if (hoop?.backCanvas) {
         const backW = size * hoop.splitRatio;
         ctx.drawImage(hoop.backCanvas, drawLeft, topY, backW + 1, size);
       }
 
-      // 작은 불고리 중앙 반짝이는 황금 별 보너스
       if (ring.hasCenterStar && !ring.centerStarCollected && assets?.itemStar?.canvas) {
         const starY = this._getHoopHoleCenterY(ring) + Math.sin(this.time * 5.5) * 4;
         const starSize = 54 + Math.sin(this.time * 8) * 3;
@@ -1458,7 +1301,6 @@ export class Stage1Lion extends BaseStage {
         );
       }
     } else if (hoop?.frontCanvas) {
-      // 앞고리 (오른쪽 절반 — 플레이어 앞을 가로질러 진짜 통과감 완성)
       const backW = size * hoop.splitRatio;
       const frontW = size - backW;
       ctx.drawImage(hoop.frontCanvas, drawLeft + backW - 1, topY, frontW + 1, size);
@@ -1470,21 +1312,18 @@ export class Stage1Lion extends BaseStage {
   _renderFirePots(ctx, assets, camX) {
     const potAsset = assets?.obstaclePot;
     const drawSize = STAGE1.FIRE_POT_DRAW_SIZE;
-    const footRatio = potAsset?.bounds?.footRatio ?? 0.927;
+    const footRatio = potAsset?.bounds?.footRatio ?? 0.928;
 
     for (const pot of this.firePots) {
-      if (pot.smashed) continue;
       const sx = pot.worldX - camX;
       if (sx < -80 || sx > DISPLAY.WIDTH + 80) continue;
 
       ctx.save();
-      // 바닥 그림자
       ctx.fillStyle = 'rgba(92, 58, 40, 0.26)';
       ctx.beginPath();
       ctx.ellipse(sx, DISPLAY.GROUND_Y + 4, 29, 7, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // 흔들리는 따뜻한 열기 글로우
       const glowR = 46 + Math.sin(this.time * 12 + pot.meter) * 4;
       const glow = ctx.createRadialGradient(sx, DISPLAY.GROUND_Y - 46, 6, sx, DISPLAY.GROUND_Y - 46, glowR);
       glow.addColorStop(0, 'rgba(255, 224, 120, 0.36)');
@@ -1494,7 +1333,6 @@ export class Stage1Lion extends BaseStage {
       ctx.arc(sx, DISPLAY.GROUND_Y - 46, glowR, 0, Math.PI * 2);
       ctx.fill();
 
-      // 미세한 불꽃 흔들림 스케일
       const flickerScaleY = 1 + Math.sin(this.time * 15 + pot.meter) * 0.025;
       ctx.translate(sx, DISPLAY.GROUND_Y);
       ctx.scale(1, flickerScaleY);
@@ -1527,23 +1365,6 @@ export class Stage1Lion extends BaseStage {
     }
   }
 
-  _renderFlyingDebris(ctx, assets, camX) {
-    if (this.flyingDebris.length === 0) return;
-
-    for (const d of this.flyingDebris) {
-      const sx = d.worldX - camX;
-      const sprite = d.kind === 'hoop' ? assets?.obstacleHoop?.canvas : assets?.obstaclePot?.canvas;
-      if (!sprite) continue;
-
-      ctx.save();
-      ctx.globalAlpha = clamp(d.life / d.maxLife, 0, 1);
-      ctx.translate(sx, d.y);
-      ctx.rotate(d.rot);
-      ctx.drawImage(sprite, -d.size * 0.5, -d.size * 0.5, d.size, d.size);
-      ctx.restore();
-    }
-  }
-
   _renderDistanceMarkers(ctx, camX) {
     ctx.save();
     ctx.font = '800 13px "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif';
@@ -1557,7 +1378,7 @@ export class Stage1Lion extends BaseStage {
       const isGoal = meter === STAGE1.TOTAL_METERS;
       const w = 56;
       const h = 24;
-      const y = DISPLAY.GROUND_Y + 32;
+      const y = DISPLAY.GROUND_Y + 36;
 
       ctx.fillStyle = isGoal ? '#89E3C6' : '#FFF8EA';
       ctx.beginPath();
@@ -1587,7 +1408,6 @@ export class Stage1Lion extends BaseStage {
     ctx.ellipse(sx, DISPLAY.GROUND_Y + 4, w * 0.55, 8, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // 축하 깃발 기둥
     for (const dir of [-1, 1]) {
       const px = sx + dir * (w * 0.44);
       applyStorybookStroke(ctx, 2.8, PALETTE.INK);
@@ -1642,9 +1462,9 @@ export class Stage1Lion extends BaseStage {
   }
 
   _renderRingWaves(ctx, camX) {
-    if (this.ringsWaves.length === 0) return;
+    if (this.ringWaves.length === 0) return;
     ctx.save();
-    for (const w of this.ringsWaves) {
+    for (const w of this.ringWaves) {
       const sx = w.worldX - camX;
       const alpha = clamp(w.life / w.maxLife, 0, 1);
       ctx.globalAlpha = alpha;

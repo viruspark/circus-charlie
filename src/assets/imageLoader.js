@@ -1,14 +1,17 @@
 /**
- * 서커스 v3.0 실제 PNG 에셋 로더 & 가장자리 연결(Flood-Fill) 배경 투명화 정제 모듈
- * - 6종 일러스트 PNG를 프리로드하며 진행률 콜백을 제공합니다.
- * - 스프라이트 PNG에 불투명 흰색 배경이 남아 있는 경우, 가장자리 연결 영역만
- *   flood-fill로 제거해 캐릭터 내부 흰색(양말·프릴 카라·날개·눈동자)을 안전하게 보존합니다.
- * - 입체 불고리(obstacle_hoop.png)는 뒷고리(좌) / 앞고리(우) 오프스크린 캔버스로 사전 분할합니다.
+ * 서커스 v3.1 실제 PNG 에셋 로더 & 가장자리 연결(Flood-Fill) 배경 투명화 정제 모듈
+ * - 3단 패럴랙스 배경(bg_sky, bg_mid, bg_ground), 2프레임 달리기(player_run, player_run_2),
+ *   점프(player_jump), 입체 불고리(obstacle_hoop), 불항아리(obstacle_pot), 황금 별(item_star)을 프리로드합니다.
+ * - 스프라이트·레이어 PNG에 단색 흰색/검정 외곽 배경이 남아 있는 경우, 가장자리 연결(flood-fill) 영역만
+ *   제거해 내부 일러스트·어두운 외곽선·눈/옷을 안전하게 보존합니다.
  */
 
 export const ASSET_MANIFEST = Object.freeze([
-  { key: 'bgStage1', label: '서커스 무대 배경', src: './assets/images/bg_stage1.png', isBackground: true },
-  { key: 'playerRun', label: '달리는 광대와 사자', src: './assets/images/player_run.png', chromaKey: true, maxSize: 512 },
+  { key: 'bgSky', label: '원경 하늘 배경', src: './assets/images/bg_sky.png', isBackground: true },
+  { key: 'bgMid', label: '중경 서커스 천막', src: './assets/images/bg_mid.png', chromaKey: true },
+  { key: 'bgGround', label: '근경 모래 무대', src: './assets/images/bg_ground.png', chromaKey: true },
+  { key: 'playerRun1', label: '달리는 광대와 사자 1', src: './assets/images/player_run.png', chromaKey: true, maxSize: 512 },
+  { key: 'playerRun2', label: '달리는 광대와 사자 2', src: './assets/images/player_run_2.png', chromaKey: true, maxSize: 512 },
   { key: 'playerJump', label: '점프하는 광대와 사자', src: './assets/images/player_jump.png', chromaKey: true, maxSize: 512 },
   {
     key: 'obstacleHoop',
@@ -36,14 +39,43 @@ function loadImageElement(src) {
 }
 
 /**
- * 가장자리 연결(BFS Flood-Fill) 기반 흰색 배경 제거.
- * 이미 투명(alpha < 16)인 픽셀은 그대로 유지하고, 외곽과 연결된 불투명 흰색 픽셀만 제거합니다.
+ * 가장자리 연결(BFS Flood-Fill) 기반 단색 흰색/검정 외곽 배경 정제.
+ * 이미 투명(alpha <= 16)한 외곽 픽셀은 통과시키고, 외곽과 직접 연결된 단색 흰색 또는 순수 검정 배경만 제거해
+ * 내부 그림·어두운 외곽선·캐릭터 눈/옷을 보존합니다.
  * @param {ImageData} imageData
  * @param {{ seedCenter?: boolean }} options
  */
-function cleanEdgeConnectedWhite(imageData, { seedCenter = false } = {}) {
+function cleanEdgeConnectedBg(imageData, { seedCenter = false } = {}) {
   const { data, width, height } = imageData;
   const total = width * height;
+
+  // 네 모서리 중 불투명 단색 배경(흰색 또는 검정)이 실제로 있는지 사전 감지
+  const sampleCorners = [
+    0,
+    width - 1,
+    (height - 1) * width,
+    height * width - 1,
+  ];
+  let detectWhite = false;
+  let detectBlack = false;
+  for (const idx of sampleCorners) {
+    const p = idx * 4;
+    const a = data[p + 3];
+    if (a <= 16) continue;
+    const r = data[p];
+    const g = data[p + 1];
+    const b = data[p + 2];
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    if (min >= 235 && max - min <= 24) detectWhite = true;
+    if (max <= 18 && max - min <= 14) detectBlack = true;
+  }
+
+  // 모서리가 이미 모두 투명하고 중앙 시드도 없으면 추가 크로마키 불필요
+  if (!detectWhite && !detectBlack && !seedCenter) {
+    return 0;
+  }
+
   const visited = new Uint8Array(total);
   const queue = new Int32Array(total);
   let head = 0;
@@ -52,14 +84,17 @@ function cleanEdgeConnectedWhite(imageData, { seedCenter = false } = {}) {
   const isBgCandidate = (idx) => {
     const p = idx * 4;
     const a = data[p + 3];
-    if (a <= 16) return true; // 이미 투명한 외곽 픽셀은 통과
+    if (a <= 16) return true;
     const r = data[p];
     const g = data[p + 1];
     const b = data[p + 2];
     const max = Math.max(r, g, b);
     const min = Math.min(r, g, b);
-    // 순수/거의 흰색이면서 채도가 매우 낮은 픽셀만 배경 후보로 판정
-    return min >= 235 && max - min <= 24;
+    if (detectWhite && min >= 235 && max - min <= 24) return true;
+    if (detectBlack && max <= 18 && max - min <= 14) return true;
+    // 중앙 구멍 시드(불고리)에 흰색이 남아 있는 경우 대비
+    if (seedCenter && !detectWhite && !detectBlack && min >= 242 && max - min <= 16) return true;
+    return false;
   };
 
   const enqueue = (x, y) => {
@@ -71,7 +106,6 @@ function cleanEdgeConnectedWhite(imageData, { seedCenter = false } = {}) {
     queue[tail++] = idx;
   };
 
-  // 네 가장자리 시드 추가
   for (let x = 0; x < width; x += 1) {
     enqueue(x, 0);
     enqueue(x, height - 1);
@@ -81,11 +115,8 @@ function cleanEdgeConnectedWhite(imageData, { seedCenter = false } = {}) {
     enqueue(width - 1, y);
   }
 
-  // 불고리 중앙 구멍 시드 (흰색이 남아 있는 경우 중앙 구멍도 깔끔히 비움)
   if (seedCenter) {
-    const cx = Math.floor(width * 0.5);
-    const cy = Math.floor(height * 0.5);
-    enqueue(cx, cy);
+    enqueue(Math.floor(width * 0.5), Math.floor(height * 0.5));
   }
 
   let removedCount = 0;
@@ -103,36 +134,6 @@ function cleanEdgeConnectedWhite(imageData, { seedCenter = false } = {}) {
     if (x + 1 < width) enqueue(x + 1, y);
     if (y > 0) enqueue(x, y - 1);
     if (y + 1 < height) enqueue(x, y + 1);
-  }
-
-  // 흰색 픽셀이 실제로 제거된 경우 경계 1px 안티앨리어싱 부드럽게 정제
-  if (removedCount > 0) {
-    for (let y = 1; y < height - 1; y += 1) {
-      for (let x = 1; x < width - 1; x += 1) {
-        const idx = y * width + x;
-        if (visited[idx]) continue;
-        const p = idx * 4;
-        const a = data[p + 3];
-        if (a <= 20) continue;
-
-        const touchesRemoved =
-          visited[idx - 1] ||
-          visited[idx + 1] ||
-          visited[idx - width] ||
-          visited[idx + width];
-
-        if (!touchesRemoved) continue;
-        const r = data[p];
-        const g = data[p + 1];
-        const b = data[p + 2];
-        const min = Math.min(r, g, b);
-        const max = Math.max(r, g, b);
-        if (min >= 215 && max - min <= 34) {
-          const factor = Math.max(0, (245 - min) / 30);
-          data[p + 3] = Math.round(a * factor);
-        }
-      }
-    }
   }
 
   return removedCount;
@@ -199,7 +200,7 @@ function processSprite(img, entry) {
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(img, 0, 0, w, h);
 
-  let removedWhitePixels = 0;
+  let removedBgPixels = 0;
   let bounds = {
     left: 0,
     top: 0,
@@ -213,10 +214,12 @@ function processSprite(img, entry) {
 
   if (entry.chromaKey) {
     const imageData = ctx.getImageData(0, 0, w, h);
-    removedWhitePixels = cleanEdgeConnectedWhite(imageData, {
+    removedBgPixels = cleanEdgeConnectedBg(imageData, {
       seedCenter: Boolean(entry.seedCenter),
     });
-    ctx.putImageData(imageData, 0, 0);
+    if (removedBgPixels > 0) {
+      ctx.putImageData(imageData, 0, 0);
+    }
     bounds = measureSolidBounds(imageData);
   }
 
@@ -230,10 +233,9 @@ function processSprite(img, entry) {
     naturalWidth: img.naturalWidth,
     naturalHeight: img.naturalHeight,
     bounds,
-    removedWhitePixels,
+    removedBgPixels,
   };
 
-  // 입체 불고리 뒷고리(좌) / 앞고리(우) 레이어 사전 분할
   if (entry.splitRatio) {
     const splitX = Math.round(w * entry.splitRatio);
 
@@ -258,7 +260,7 @@ function processSprite(img, entry) {
 }
 
 /**
- * 6종 PNG 에셋을 모두 프리로드하고 정제된 에셋 맵을 반환합니다.
+ * 3단 배경 + 2프레임 달리기 포함 9종 PNG 에셋을 프리로드합니다.
  * @param {(info: { loaded: number, total: number, progress: number, label: string }) => void} [onProgress]
  */
 export async function preloadGameAssets(onProgress) {

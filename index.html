@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="description" content="서커스 — 화사한 2D 일러스트와 쇼타임 피버가 살아있는 모바일 서커스 아케이드">
+  <meta name="description" content="서커스 — 3단 패럴랙스 파스텔 일러스트 1막 사자 불고리 묘기">
   <title>서커스</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23FFF6E3'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%23F48484' stroke-width='7'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%23FFE084' stroke-width='3'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./style.css">
@@ -11,7 +11,7 @@
 <body class="game-body">
   <main class="app-shell">
     <section class="circus-frame" aria-label="서커스 게임 화면">
-      <!-- 상용 모바일 러너 스타일 상단 글로시 캡슐 HUD -->
+      <!-- 상단 HUD: 점수 · 최고점수 · 스테이지(0m~100m) · 보너스 · 목숨 -->
       <header class="hud" aria-label="게임 상태">
         <div class="hud-top-row">
           <div class="hud-brand">
@@ -43,9 +43,9 @@
             <span class="hud-label">최고점수</span>
             <span id="hud-highscore" class="hud-value hud-value-gold">000000</span>
           </div>
-          <div id="hud-combo-capsule" class="hud-capsule hud-capsule-combo">
-            <span class="hud-label">연속 별</span>
-            <span id="hud-combo" class="hud-value hud-value-combo">0연속</span>
+          <div class="hud-capsule hud-capsule-stage">
+            <span class="hud-label">스테이지</span>
+            <span id="hud-distance" class="hud-value hud-value-mint">1막 · 0m / 100m</span>
           </div>
           <div class="hud-capsule">
             <span class="hud-label">보너스</span>
@@ -57,26 +57,10 @@
           </div>
         </div>
 
-        <!-- 거리 진행도 바(0m~100m) + 쇼타임 피버 게이지 -->
-        <div class="hud-gauges">
-          <div class="gauge-box">
-            <div class="gauge-head">
-              <span class="gauge-title">거리 진행도</span>
-              <strong id="hud-distance" class="gauge-value">0m / 100m</strong>
-            </div>
-            <div class="gauge-track" aria-hidden="true">
-              <div id="bar-distance" class="gauge-fill gauge-fill-distance" style="width: 0%"></div>
-            </div>
-          </div>
-
-          <div id="showtime-gauge-box" class="gauge-box gauge-box-showtime">
-            <div class="gauge-head">
-              <span id="hud-showtime-title" class="gauge-title">쇼타임 게이지</span>
-              <strong id="hud-showtime-value" class="gauge-value">0%</strong>
-            </div>
-            <div class="gauge-track" aria-hidden="true">
-              <div id="bar-showtime" class="gauge-fill gauge-fill-showtime" style="width: 0%"></div>
-            </div>
+        <!-- 거리 진행도 바 (0m ~ 100m) -->
+        <div class="hud-progress-row" aria-hidden="true">
+          <div class="gauge-track">
+            <div id="bar-distance" class="gauge-fill gauge-fill-distance" style="width: 0%"></div>
           </div>
         </div>
       </header>
@@ -92,7 +76,7 @@
         ></canvas>
       </div>
 
-      <!-- 하단 파스텔 터치 조작부 -->
+      <!-- 하단 파스텔 터치 조작부 (좌/우 이동 + 단일 점프) -->
       <nav class="touch-controls" aria-label="게임 조작 버튼">
         <div class="touch-dpad">
           <button
@@ -117,7 +101,7 @@
 
         <div class="controls-legend" aria-hidden="true">
           <span>이동: ← → 방향키</span>
-          <span>점프 · 공중 묘기: 스페이스 / ↑ (2회)</span>
+          <span>점프: 스페이스 / ↑</span>
         </div>
 
         <div class="touch-actions">
@@ -126,9 +110,9 @@
             class="touch-btn touch-jump-btn"
             type="button"
             data-action="jump"
-            aria-label="점프 및 공중 묘기"
+            aria-label="점프"
           >
-            점프 · 묘기
+            점프
           </button>
         </div>
       </nav>
@@ -139,7 +123,7 @@
   <dialog id="scene-modal" class="scene-modal" aria-labelledby="modal-title">
     <div class="modal-awning" aria-hidden="true"></div>
     <div class="modal-body">
-      <p id="modal-kicker" class="modal-kicker">실사급 파스텔 일러스트 에디션</p>
+      <p id="modal-kicker" class="modal-kicker">파스텔 일러스트 에디션</p>
       <h1 id="modal-title" class="modal-title">서커스</h1>
       <p id="modal-subtitle" class="modal-subtitle">1막 · 사자 불고리 묘기</p>
 
@@ -184,7 +168,7 @@
       </div>
 
       <div class="modal-footer-links">
-        <p id="modal-hint" class="modal-hint">공중에서 점프를 한 번 더 누르면 공중 묘기가 발동해요!</p>
+        <p id="modal-hint" class="modal-hint">이동: ← → 방향키 · 점프: 스페이스 / ↑</p>
         <a id="modal-asset-link" class="inline-asset-link" href="./assets-preview.html">에셋 보기</a>
       </div>
     </div>
