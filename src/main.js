@@ -6,22 +6,21 @@ import { assertValidStage } from './stages/stageInterface.js';
 import { Stage1Lion } from './stages/stage1_lion.js';
 
 /**
- * Circus Charlie: Grand Encore — Scene State Machine & Bootstrap
- * Scenes: TITLE -> PLAYING -> CLEAR | GAME_OVER -> PLAYING
+ * 서커스 v2.0 — 씬 상태 머신 및 최상위 모달 제어
+ * 씬 흐름: TITLE -> PLAYING -> CLEAR | GAME_OVER -> PLAYING / TITLE
  */
-class CircusCharlieApp {
+class CircusApp {
   constructor() {
     this.canvas = document.getElementById('game-canvas');
     if (!(this.canvas instanceof HTMLCanvasElement)) {
-      throw new Error('Missing #game-canvas element.');
+      throw new Error('게임 캔버스(#game-canvas)를 찾을 수 없습니다.');
     }
 
     this.ctx = this.canvas.getContext('2d');
     if (!this.ctx) {
-      throw new Error('Could not acquire 2D canvas context.');
+      throw new Error('2D 캔버스 컨텍스트를 초기화할 수 없습니다.');
     }
 
-    // Lock internal logical resolution to 960x540
     this.canvas.width = DISPLAY.WIDTH;
     this.canvas.height = DISPLAY.HEIGHT;
 
@@ -31,18 +30,20 @@ class CircusCharlieApp {
       distance: document.getElementById('hud-distance'),
       bonus: document.getElementById('hud-bonus'),
       lives: document.getElementById('hud-lives'),
-      fps: document.getElementById('hud-fps'),
-      overlay: document.getElementById('scene-overlay'),
-      overlayKicker: document.getElementById('overlay-kicker'),
-      overlayTitle: document.getElementById('overlay-title'),
-      overlaySubtitle: document.getElementById('overlay-subtitle'),
-      overlayStats: document.getElementById('overlay-stats'),
+      modal: document.getElementById('scene-modal'),
+      modalKicker: document.getElementById('modal-kicker'),
+      modalTitle: document.getElementById('modal-title'),
+      modalSubtitle: document.getElementById('modal-subtitle'),
+      modalStats: document.getElementById('modal-stats'),
+      statDistance: document.getElementById('stat-distance'),
       statStageScore: document.getElementById('stat-stage-score'),
       statBonusScore: document.getElementById('stat-bonus-score'),
       statTotalScore: document.getElementById('stat-total-score'),
       statHighScore: document.getElementById('stat-high-score'),
-      actionBtn: document.getElementById('overlay-action-btn'),
-      overlayHint: document.getElementById('overlay-hint'),
+      primaryBtn: document.getElementById('modal-primary-btn'),
+      homeBtn: document.getElementById('modal-home-btn'),
+      modalHint: document.getElementById('modal-hint'),
+      modalAssetLink: document.getElementById('modal-asset-link'),
     };
 
     this.input = new InputManager({
@@ -66,7 +67,6 @@ class CircusCharlieApp {
       distance: '',
       bonus: '',
       lives: '',
-      fps: '',
     };
 
     this.stageContext = this._createStageContext();
@@ -77,7 +77,7 @@ class CircusCharlieApp {
       render: (alpha) => this._render(alpha),
     });
 
-    this._bindOverlayEvents();
+    this._bindEvents();
     this._applyScene(SCENES.TITLE);
     this._syncHud(true);
     this._exposeDebugHandle();
@@ -126,10 +126,25 @@ class CircusCharlieApp {
     };
   }
 
-  _bindOverlayEvents() {
-    if (this.ui.actionBtn) {
-      this.ui.actionBtn.addEventListener('click', () => {
+  _bindEvents() {
+    const { modal, primaryBtn, homeBtn } = this.ui;
+
+    if (primaryBtn) {
+      primaryBtn.addEventListener('click', () => {
         this.startNewRun();
+      });
+    }
+
+    if (homeBtn) {
+      homeBtn.addEventListener('click', () => {
+        this.returnToTitle();
+      });
+    }
+
+    if (modal) {
+      // Esc 키로 모달이 닫혀 게임이 멈춘 채 방치되지 않도록 보호
+      modal.addEventListener('cancel', (event) => {
+        event.preventDefault();
       });
     }
 
@@ -149,60 +164,87 @@ class CircusCharlieApp {
     this._syncHud(true);
   }
 
+  returnToTitle() {
+    this.score = 0;
+    this.lives = GAMEPLAY.INITIAL_LIVES;
+    this.input.resetAll();
+    this.stage.reset(this.stageContext);
+    this._applyScene(SCENES.TITLE);
+    this._syncHud(true);
+  }
+
   _applyScene(nextScene) {
     this.scene = nextScene;
     const {
-      overlay,
-      overlayKicker,
-      overlayTitle,
-      overlaySubtitle,
-      overlayStats,
+      modal,
+      modalKicker,
+      modalTitle,
+      modalSubtitle,
+      modalStats,
+      statDistance,
       statStageScore,
       statBonusScore,
       statTotalScore,
       statHighScore,
-      actionBtn,
-      overlayHint,
+      primaryBtn,
+      homeBtn,
+      modalHint,
+      modalAssetLink,
     } = this.ui;
 
-    if (!overlay) return;
+    if (!(modal instanceof HTMLDialogElement)) return;
 
     if (nextScene === SCENES.PLAYING) {
-      overlay.hidden = true;
+      if (modal.open) modal.close();
       return;
     }
 
-    overlay.hidden = false;
+    const stageHud = this.stage.getHudState();
 
     if (nextScene === SCENES.TITLE) {
-      overlayKicker.textContent = 'GRAND ENCORE · PHASE 1 MVP';
-      overlayTitle.textContent = 'CIRCUS CHARLIE';
-      overlaySubtitle.textContent = 'STAGE 1 · FLAMING HOOP LION JUMP';
-      overlayStats.hidden = true;
-      actionBtn.textContent = 'START SHOW';
-      overlayHint.textContent = 'MOVE: ← → / A D  ·  JUMP: SPACE / ↑ / W';
+      modalKicker.textContent = '파스텔 동화 리마스터';
+      modalTitle.textContent = '서커스';
+      modalSubtitle.textContent = '1막 · 사자 불고리 묘기';
+      modalStats.hidden = true;
+      primaryBtn.textContent = '공연 시작';
+      homeBtn.hidden = true;
+      modalHint.textContent = '이동: ← → 방향키 · 점프: 스페이스 / ↑';
+      if (modalAssetLink) modalAssetLink.hidden = false;
     } else if (nextScene === SCENES.CLEAR) {
-      overlayKicker.textContent = '100M GOAL REACHED!';
-      overlayTitle.textContent = 'STAGE 1 CLEAR';
-      overlaySubtitle.textContent = 'BRAVO! THE CROWD GOES WILD!';
-      overlayStats.hidden = false;
-      statStageScore.textContent = this._formatScore(this.lastClearSummary.stageScore);
-      statBonusScore.textContent = `+${this._formatScore(this.lastClearSummary.bonusScore)}`;
-      statTotalScore.textContent = this._formatScore(this.lastClearSummary.totalScore);
-      statHighScore.textContent = this._formatScore(this.highScore);
-      actionBtn.textContent = 'PLAY AGAIN';
-      overlayHint.textContent = 'PRESS ENTER OR SPACE TO PLAY AGAIN';
+      modalKicker.textContent = '100m 완주 성공!';
+      modalTitle.textContent = '무대 완주!';
+      modalSubtitle.textContent = '관객들의 뜨거운 박수갈채!';
+      modalStats.hidden = false;
+      statDistance.textContent = `${stageHud.totalMeters}m / ${stageHud.totalMeters}m`;
+      statStageScore.textContent = this._formatNumber(this.lastClearSummary.stageScore);
+      statBonusScore.textContent = `+${this._formatNumber(this.lastClearSummary.bonusScore)}`;
+      statTotalScore.textContent = this._formatNumber(this.lastClearSummary.totalScore);
+      statHighScore.textContent = this._formatNumber(this.highScore);
+      primaryBtn.textContent = '다시 도전';
+      homeBtn.hidden = false;
+      modalHint.textContent = '엔터 또는 스페이스 키로 바로 다시 도전할 수 있어요';
+      if (modalAssetLink) modalAssetLink.hidden = true;
     } else if (nextScene === SCENES.GAME_OVER) {
-      overlayKicker.textContent = 'THE CURTAIN FALLS';
-      overlayTitle.textContent = 'GAME OVER';
-      overlaySubtitle.textContent = `REACHED ${this.stage.getHudState().distanceMeters}M / 100M`;
-      overlayStats.hidden = false;
-      statStageScore.textContent = this._formatScore(this.score);
-      statBonusScore.textContent = '000000';
-      statTotalScore.textContent = this._formatScore(this.score);
-      statHighScore.textContent = this._formatScore(this.highScore);
-      actionBtn.textContent = 'TRY AGAIN';
-      overlayHint.textContent = 'PRESS ENTER OR SPACE TO RESTART';
+      modalKicker.textContent = '아쉬운 실수였어요';
+      modalTitle.textContent = '공연 종료';
+      modalSubtitle.textContent = `도달 거리 ${stageHud.distanceMeters}m / ${stageHud.totalMeters}m`;
+      modalStats.hidden = false;
+      statDistance.textContent = `${stageHud.distanceMeters}m / ${stageHud.totalMeters}m`;
+      statStageScore.textContent = this._formatNumber(this.score);
+      statBonusScore.textContent = '0';
+      statTotalScore.textContent = this._formatNumber(this.score);
+      statHighScore.textContent = this._formatNumber(this.highScore);
+      primaryBtn.textContent = '다시 도전';
+      homeBtn.hidden = false;
+      modalHint.textContent = '버튼을 누르거나 스페이스 키로 즉시 재도전하세요';
+      if (modalAssetLink) modalAssetLink.hidden = true;
+    }
+
+    if (!modal.open) {
+      modal.showModal();
+    }
+    if (primaryBtn) {
+      primaryBtn.focus({ preventScroll: true });
     }
   }
 
@@ -212,7 +254,11 @@ class CircusCharlieApp {
     } else {
       this.stage.updateAmbient(dt);
       if (this.input.consumeConfirm()) {
-        this.startNewRun();
+        // 버튼에 포커스가 있어 기본 click이 함께 실행되는 경우를 방지
+        const active = document.activeElement;
+        if (active !== this.ui.homeBtn && active !== this.ui.modalAssetLink) {
+          this.startNewRun();
+        }
       }
     }
     this._syncHud(false);
@@ -227,10 +273,9 @@ class CircusCharlieApp {
     const next = {
       score: this._formatScore(this.score),
       highScore: this._formatScore(this.highScore),
-      distance: `${String(stageHud.distanceMeters).padStart(3, '0')}M / ${stageHud.totalMeters}M`,
+      distance: `${stageHud.stageNumber}막 · ${stageHud.distanceMeters}m / ${stageHud.totalMeters}m`,
       bonus: String(stageHud.bonus).padStart(4, '0'),
-      lives: this.lives > 0 ? Array.from({ length: this.lives }, () => '♥').join(' ') : '—',
-      fps: String(this.loop.getFps()),
+      lives: this.lives > 0 ? Array.from({ length: this.lives }, () => '♥').join(' ') : '없음',
     };
 
     for (const [key, value] of Object.entries(next)) {
@@ -245,6 +290,10 @@ class CircusCharlieApp {
 
   _formatScore(value) {
     return String(Math.max(0, Math.floor(value))).padStart(6, '0');
+  }
+
+  _formatNumber(value) {
+    return Math.max(0, Math.floor(value)).toLocaleString('ko-KR');
   }
 
   _exposeDebugHandle() {
@@ -265,6 +314,7 @@ class CircusCharlieApp {
         inputTiming: this.input.getTimingDebug(),
       }),
       startNewRun: () => this.startNewRun(),
+      returnToTitle: () => this.returnToTitle(),
       stepFixed: (frames = 1) => {
         for (let i = 0; i < frames; i += 1) {
           this._update(1 / 60);
@@ -301,4 +351,4 @@ class CircusCharlieApp {
   }
 }
 
-new CircusCharlieApp();
+new CircusApp();
